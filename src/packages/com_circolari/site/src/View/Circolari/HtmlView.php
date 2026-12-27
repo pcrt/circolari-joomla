@@ -15,6 +15,7 @@ namespace Pcrt\Component\Circolari\Site\View\Circolari;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
+use Pcrt\Component\Circolari\Site\Helper\PaginaHelper;
 
 /**
  * L'elenco delle circolari sul sito.
@@ -62,6 +63,13 @@ class HtmlView extends BaseHtmlView
      */
     protected $puoInserire = false;
 
+    /**
+     * Le classi CSS in piu' per il contenitore della pagina, precedute da uno spazio.
+     *
+     * @var string
+     */
+    protected $classi = '';
+
     public function display($tpl = null): void
     {
         $app = Factory::getApplication();
@@ -88,6 +96,8 @@ class HtmlView extends BaseHtmlView
         $this->puoInserire = $this->getCurrentUser()->authorise('core.create', 'com_circolari');
 
         $this->preparaDocumento($idCategoria);
+
+        $this->classi = PaginaHelper::classi();
 
         parent::display($tpl);
     }

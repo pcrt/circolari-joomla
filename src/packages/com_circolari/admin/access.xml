@@ -9,6 +9,11 @@
 		<action name="core.edit" title="JACTION_EDIT" />
 		<action name="core.edit.state" title="JACTION_EDITSTATE" />
 		<action name="core.edit.own" title="JACTION_EDITOWN" />
+		<!-- Due permessi propri del componente. Le firme sono dati personali (chi ha
+		     risposto, che cosa, quando) e l'avviso e' un messaggio a molte persone: chi
+		     puo' fare l'una o l'altra cosa si decide a parte dal resto. -->
+		<action name="circolari.firme" title="COM_CIRCOLARI_PERMESSO_FIRME" description="COM_CIRCOLARI_PERMESSO_FIRME_DESC" />
+		<action name="circolari.avvisi" title="COM_CIRCOLARI_PERMESSO_AVVISI" description="COM_CIRCOLARI_PERMESSO_AVVISI_DESC" />
 	</section>
 	<!-- Le categorie sono quelle di Joomla: questa sezione serve alla loro schermata dei permessi. -->
 	<section name="category">

@@ -2,7 +2,8 @@
  * Circolari Online: il modulo per inserire o modificare una circolare dal sito.
  *
  *  - aggiunge e toglie le righe degli allegati nuovi;
- *  - avvisa subito se un file non e' di un tipo ammesso;
+ *  - avvisa subito se un file non e' di un tipo ammesso o pesa troppo;
+ *  - ferma l'invio se i file, tutti insieme, superano cio' che il server accetta;
  *  - mostra le risposte del tipo di firma scelto.
  *
  * Sono tutte comodita': senza questo script il modulo si compila e si invia lo stesso, e i
@@ -79,7 +80,13 @@
     }
   }
 
-  // ── Tipo di file ────────────────────────────────────────────────────────────
+  // ── Tipo e peso dei file ────────────────────────────────────────────────────
+  // I limiti li scrive il server nella sezione dei file: zero vuol dire «nessun limite noto».
+  const zonaFile = modulo.querySelector('[data-peso-massimo]');
+  const pesoMassimo = zonaFile ? parseInt(zonaFile.dataset.pesoMassimo, 10) || 0 : 0;
+  const invioMassimo = zonaFile ? parseInt(zonaFile.dataset.invioMassimo, 10) || 0 : 0;
+  const testoDi = (chiave) => (window.Joomla && window.Joomla.Text ? window.Joomla.Text._(chiave) : '');
+
   const avvisoPer = (campo) => {
     let avviso = campo.parentElement.querySelector('[data-avviso-file]');
 
@@ -114,19 +121,82 @@
     const punto = file.name.lastIndexOf('.');
     const estensione = punto >= 0 ? file.name.slice(punto + 1).toLowerCase() : '';
 
-    if (ammesse.includes(estensione)) {
-      return;
+    let testo = '';
+
+    if (!ammesse.includes(estensione)) {
+      testo = testoDi('COM_CIRCOLARI_MODULO_TIPO_NON_AMMESSO')
+        .replace('%1$s', file.name)
+        .replace('%2$s', ammesse.join(', '));
+    } else if (pesoMassimo > 0 && file.size > pesoMassimo) {
+      testo = testoDi('COM_CIRCOLARI_MODULO_FILE_TROPPO_GRANDE')
+        .replace('%1$s', file.name)
+        .replace('%2$s', zonaFile.dataset.pesoLeggibile || '');
     }
 
-    const testo = (window.Joomla && window.Joomla.Text ? window.Joomla.Text._('COM_CIRCOLARI_MODULO_TIPO_NON_AMMESSO') : '')
-      .replace('%1$s', file.name)
-      .replace('%2$s', ammesse.join(', '));
+    if (testo === '') {
+      return;
+    }
 
     // Il file scelto si scarta: resterebbe nel modulo e verrebbe rifiutato al salvataggio.
     campo.value = '';
     // textContent, non innerHTML: il nome del file lo sceglie chi compila.
     avviso.textContent = testo;
   });
+
+  // Un invio piu' pesante di quanto il server accetta arriva vuoto: il server scarta tutto,
+  // testo compreso, senza dire perche'. Meglio fermarsi qui e dirlo.
+  if (zonaFile && invioMassimo > 0) {
+    modulo.addEventListener('submit', (evento) => {
+      if (evento.submitter && evento.submitter.value === 'circolare.cancel') {
+        return;
+      }
+
+      let avviso = zonaFile.querySelector('[data-avviso-invio]');
+      let totale = 0;
+
+      modulo.querySelectorAll('input[type="file"]').forEach((campo) => {
+        if (campo.files && campo.files[0]) {
+          totale += campo.files[0].size;
+        }
+      });
+
+      // Un margine per il resto del modulo: titolo, testo, righe degli allegati.
+      if (totale + 65536 <= invioMassimo) {
+        if (avviso) {
+          avviso.textContent = '';
+        }
+
+        return;
+      }
+
+      evento.preventDefault();
+
+      // Il calendario di Joomla mette le date nel formato giusto una volta sola, al primo
+      // invio. Questo invio si ferma qui: al prossimo deve poterlo rifare, altrimenti una
+      // data riscritta a mano nel frattempo partirebbe cosi' com'e' stata scritta.
+      window.setTimeout(() => {
+        if (window.Joomla) {
+          window.Joomla.calendarProcessed = false;
+        }
+      }, 0);
+
+      if (!avviso) {
+        avviso = document.createElement('div');
+        avviso.dataset.avvisoInvio = '';
+        avviso.className = 'invalid-feedback d-block';
+        avviso.setAttribute('role', 'alert');
+        avviso.tabIndex = -1;
+        zonaFile.appendChild(avviso);
+      }
+
+      const megabyte = (totale / 1048576).toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: 1 });
+
+      avviso.textContent = testoDi('COM_CIRCOLARI_MODULO_INVIO_TROPPO_GRANDE')
+        .replace('%1$s', `${megabyte} MB`)
+        .replace('%2$s', zonaFile.dataset.invioLeggibile || '');
+      avviso.focus();
+    });
+  }
 
   // ── Risposte del tipo di firma ──────────────────────────────────────────────
   const sezione = modulo.querySelector('[data-pulsanti]');

@@ -25,7 +25,7 @@ $descrizione  = $this->categoria && $this->params->get('show_description', 1) ? 
 
 $this->getDocument()->getWebAssetManager()->useStyle('com_circolari.sito');
 ?>
-<div class="com-circolari-elenco">
+<div class="com-circolari-elenco<?php echo $this->classi; ?>">
     <?php if ($this->titolo !== '') : ?>
         <h1><?php echo $this->escape($this->titolo); ?></h1>
     <?php endif; ?>

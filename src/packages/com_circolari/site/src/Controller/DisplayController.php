@@ -14,6 +14,8 @@ namespace Pcrt\Component\Circolari\Site\Controller;
 
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
+use Pcrt\Component\Circolari\Administrator\Helper\OpzioniHelper;
+use Pcrt\Component\Circolari\Site\Helper\FileHelper;
 
 /**
  * Le pagine del sito: l'elenco, la circolare, il modulo di inserimento.
@@ -48,11 +50,39 @@ class DisplayController extends BaseController
             }
 
             $this->input->set('layout', 'edit');
+            $this->avvisaSeInvioScartato();
         }
 
         $this->input->set('view', $vista);
 
         // Le pagine cambiano con l'utente (firma, modifica): non si conservano in cache.
         return parent::display(false, []);
+    }
+
+    /**
+     * Dice a chi compila che il suo invio era troppo pesante.
+     *
+     * Quando un invio supera il limite del server, PHP lo scarta per intero: non arrivano i
+     * file, non arriva il testo e non arriva nemmeno il comando «salva». La richiesta finisce
+     * qui, come se qualcuno avesse solo aperto il modulo, e senza questo avviso chi ha
+     * premuto «Salva» vedrebbe il modulo vuoto senza una parola di spiegazione.
+     */
+    private function avvisaSeInvioScartato(): void
+    {
+        $limite = OpzioniHelper::invioMassimo();
+
+        if (
+            $limite <= 0
+            || $this->input->getMethod() !== 'POST'
+            || $this->input->post->count() > 0
+            || $this->input->server->getInt('CONTENT_LENGTH', 0) <= $limite
+        ) {
+            return;
+        }
+
+        $this->app->enqueueMessage(
+            Text::sprintf('COM_CIRCOLARI_ERRORE_INVIO_TROPPO_GRANDE', FileHelper::pesoLeggibile($limite)),
+            'error'
+        );
     }
 }

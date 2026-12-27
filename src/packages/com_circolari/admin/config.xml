@@ -31,6 +31,112 @@
 				/>
 			</form>
 		</field>
+
+		<!-- I testi dell'avviso quando il tipo di firma della circolare non ne ha di suoi.
+		     Lasciati vuoti, valgono quelli del file di lingua. -->
+		<field
+			name="avviso_oggetto"
+			type="text"
+			label="COM_CIRCOLARI_CONFIG_AVVISO_OGGETTO_LABEL"
+			description="COM_CIRCOLARI_CONFIG_AVVISO_OGGETTO_DESC"
+			hint="COM_CIRCOLARI_MAIL_OGGETTO_PREDEFINITO"
+			maxlength="255"
+			filter="string"
+		/>
+
+		<!-- Il messaggio parte come testo semplice: i segni dell'HTML non vengono
+		     interpretati, quindi qui non c'e' niente da ripulire. -->
+		<field
+			name="avviso_testo"
+			type="textarea"
+			label="COM_CIRCOLARI_CONFIG_AVVISO_TESTO_LABEL"
+			description="COM_CIRCOLARI_CONFIG_AVVISO_TESTO_DESC"
+			rows="8"
+			filter="raw"
+		/>
+
+		<field
+			name="avviso_firma"
+			type="text"
+			label="COM_CIRCOLARI_CONFIG_AVVISO_FIRMA_LABEL"
+			description="COM_CIRCOLARI_CONFIG_AVVISO_FIRMA_DESC"
+			maxlength="255"
+			filter="string"
+		/>
+	</fieldset>
+
+	<!-- I file caricati dal modulo del sito. Chi lavora dall'amministrazione sceglie i file
+	     dal gestore dei file di Joomla, che ha le sue regole. -->
+	<fieldset
+		name="file"
+		label="COM_CIRCOLARI_CONFIG_FILE_LABEL"
+		description="COM_CIRCOLARI_CONFIG_FILE_DESC"
+		addruleprefix="Pcrt\Component\Circolari\Administrator\Rule"
+		addfieldprefix="Pcrt\Component\Circolari\Administrator\Field"
+	>
+		<field
+			name="estensioni_allegati"
+			type="text"
+			label="COM_CIRCOLARI_CONFIG_TIPI_ALLEGATI_LABEL"
+			description="COM_CIRCOLARI_CONFIG_TIPI_ALLEGATI_DESC"
+			default="pdf, doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, rtf, txt, jpg, jpeg, png, gif, webp"
+			maxlength="500"
+			filter="string"
+			validate="estensioni"
+		/>
+
+		<!-- Un campo numerico che nella descrizione dice anche il limite del server. -->
+		<field
+			name="dimensione_massima"
+			type="pesomassimo"
+			label="COM_CIRCOLARI_CONFIG_PESO_MASSIMO_LABEL"
+			description="COM_CIRCOLARI_CONFIG_PESO_MASSIMO_DESC"
+			default="0"
+			min="0"
+			max="2048"
+			step="1"
+			filter="integer"
+		/>
+
+		<field
+			name="cartella_allegati"
+			type="text"
+			label="COM_CIRCOLARI_CONFIG_CARTELLA_ALLEGATI_LABEL"
+			description="COM_CIRCOLARI_CONFIG_CARTELLA_DESC"
+			default="circolari"
+			maxlength="100"
+			filter="string"
+			validate="cartella"
+		/>
+
+		<field
+			name="cartella_copertine"
+			type="text"
+			label="COM_CIRCOLARI_CONFIG_CARTELLA_COPERTINE_LABEL"
+			description="COM_CIRCOLARI_CONFIG_CARTELLA_DESC"
+			default="circolari/covers"
+			maxlength="100"
+			filter="string"
+			validate="cartella"
+		/>
+	</fieldset>
+
+	<!-- Come le pagine del componente si inseriscono nel template del sito. -->
+	<fieldset
+		name="sito"
+		label="COM_CIRCOLARI_CONFIG_SITO_LABEL"
+		description="COM_CIRCOLARI_CONFIG_SITO_DESC"
+	>
+		<field
+			name="classe_pagine"
+			type="text"
+			label="COM_CIRCOLARI_CONFIG_CLASSE_PAGINE_LABEL"
+			description="COM_CIRCOLARI_CONFIG_CLASSE_PAGINE_DESC"
+			default=""
+			maxlength="200"
+			filter="string"
+			validate="CssIdentifier"
+		/>
 	</fieldset>
 
 	<fieldset

@@ -20,8 +20,11 @@ use Joomla\CMS\Log\Log;
 use Joomla\CMS\Mail\MailerFactoryInterface;
 use Joomla\CMS\Mail\MailHelper;
 use Joomla\CMS\Router\Route;
+use Joomla\CMS\User\User;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
+use Pcrt\Component\Circolari\Administrator\Helper\OpzioniHelper;
+use Pcrt\Component\Circolari\Administrator\Helper\VisibilitaHelper;
 
 /**
  * L'avviso via email ai destinatari di una circolare.
@@ -35,11 +38,43 @@ use Joomla\Database\ParameterType;
  *
  * COSA DICE
  * Oggetto e testo vengono dal tipo di firma della circolare, con i segnaposto {NOME},
- * {TITOLO}, {SCADENZA}, {LINK}, {DIRIGENTE}. Se il tipo non li definisce si usano quelli
- * predefiniti del file di lingua.
+ * {TITOLO}, {SCADENZA}, {LINK}, {DIRIGENTE}. Se il tipo non li definisce valgono quelli
+ * scritti nelle Opzioni del componente, e se mancano anche quelli i testi del file di lingua.
+ *
+ * QUANDO PARTE
+ * Lo chiede chi salva la circolare, se ha il permesso di inviare gli avvisi, e solo per una
+ * circolare che in quel momento e' in pubblicazione: l'avviso porta a una pagina, e una
+ * pagina che i destinatari non possono aprire non si annuncia.
  */
 class Notifier
 {
+    /**
+     * L'avviso chiesto da chi salva una circolare: controlla se si puo' mandare, lo manda
+     * e dice com'e' andata. Le due strade del salvataggio (amministrazione e sito) passano
+     * da qui, cosi' le regole sono le stesse.
+     *
+     * @param   int   $id      Numero della circolare
+     * @param   User  $utente  Chi ha salvato
+     *
+     * @return  array{0: string, 1: string}  Il messaggio per chi ha salvato e il suo tipo
+     */
+    public function avvisoChiesto(int $id, User $utente): array
+    {
+        $this->caricaLingua();
+
+        if (!$utente->authorise('circolari.avvisi', 'com_circolari')) {
+            return [Text::_('COM_CIRCOLARI_AVVISO_SENZA_PERMESSO'), 'warning'];
+        }
+
+        if (!VisibilitaHelper::inPubblicazione(Factory::getContainer()->get(DatabaseInterface::class), $id)) {
+            return [Text::_('COM_CIRCOLARI_AVVISO_NON_IN_PUBBLICAZIONE'), 'warning'];
+        }
+
+        $partiti = $this->sendForCircolare($id, ['onlyIfFirmaObbligatoria' => false]);
+
+        return [Text::plural('COM_CIRCOLARI_N_AVVISI_INVIATI', $partiti), $partiti > 0 ? 'message' : 'warning'];
+    }
+
     /**
      * Invia l'avviso per una circolare.
      *
@@ -70,23 +105,28 @@ class Notifier
             return 0;
         }
 
-        // I testi predefiniti stanno nella lingua dell'amministrazione: l'avviso parte anche
-        // dal modulo del sito, dove quel file non e' caricato.
-        Factory::getApplication()->getLanguage()->load('com_circolari', JPATH_ADMINISTRATOR . '/components/com_circolari');
+        $this->caricaLingua();
 
-        $tipo      = $this->tipoDiFirma($db, (int) $circolare->tipologia_firma_id);
-        $dirigente = (string) ($tipo->dirigente_nome ?? '');
-        $scadenza  = !empty($circolare->scadenza)
+        $tipo     = $this->tipoDiFirma($db, (int) $circolare->tipologia_firma_id);
+        $scadenza = !empty($circolare->scadenza)
             ? HTMLHelper::_('date', $circolare->scadenza, Text::_('DATE_FORMAT_LC2'))
             : '-';
 
-        $oggetto = trim((string) ($tipo->email_subject ?? '')) !== ''
-            ? (string) $tipo->email_subject
-            : Text::_('COM_CIRCOLARI_MAIL_OGGETTO_PREDEFINITO');
+        // Tre livelli, dal piu' vicino alla circolare al piu' generale: il tipo di firma, le
+        // Opzioni del componente, il file di lingua.
+        $oggetto = self::primoScritto(
+            (string) ($tipo->email_subject ?? ''),
+            OpzioniHelper::oggettoAvviso(),
+            Text::_('COM_CIRCOLARI_MAIL_OGGETTO_PREDEFINITO')
+        );
 
-        $testo = trim((string) ($tipo->email_body ?? '')) !== ''
-            ? (string) $tipo->email_body
-            : str_replace('\n', "\n", Text::_('COM_CIRCOLARI_MAIL_TESTO_PREDEFINITO'));
+        $testo = self::primoScritto(
+            (string) ($tipo->email_body ?? ''),
+            OpzioniHelper::testoAvviso(),
+            str_replace('\n', "\n", Text::_('COM_CIRCOLARI_MAIL_TESTO_PREDEFINITO'))
+        );
+
+        $dirigente = self::primoScritto((string) ($tipo->dirigente_nome ?? ''), OpzioniHelper::firmaAvviso());
 
         $segnaposto = [
             '{TITOLO}'    => (string) $circolare->title,
@@ -122,6 +162,29 @@ class Notifier
         }
 
         return $partiti;
+    }
+
+    /**
+     * I testi predefiniti e i messaggi stanno nella lingua dell'amministrazione: l'avviso
+     * parte anche dal modulo del sito, dove quel file non e' caricato.
+     */
+    private function caricaLingua(): void
+    {
+        Factory::getApplication()->getLanguage()->load('com_circolari', JPATH_ADMINISTRATOR . '/components/com_circolari');
+    }
+
+    /**
+     * Il primo testo non vuoto fra quelli dati, o una stringa vuota.
+     */
+    private static function primoScritto(string ...$testi): string
+    {
+        foreach ($testi as $testo) {
+            if (trim($testo) !== '') {
+                return $testo;
+            }
+        }
+
+        return '';
     }
 
     private function circolare(DatabaseInterface $db, int $id): ?\stdClass

@@ -13,17 +13,21 @@ defined('_JEXEC') or die;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
+use Pcrt\Component\Circolari\Administrator\Helper\OpzioniHelper;
 use Pcrt\Component\Circolari\Site\Helper\FileHelper;
-use Pcrt\Component\Circolari\Site\Service\Caricamenti;
 
 /** @var \Pcrt\Component\Circolari\Site\View\Form\HtmlView $this */
 
 $id = (int) ($this->item->id ?? 0);
 
-// I tipi di file ammessi li decide il server al salvataggio (Caricamenti). Qui servono per
-// avvisare subito chi compila e per far proporre al telefono i file giusti.
-$copertine = Caricamenti::ESTENSIONI_COPERTINA;
-$allegati  = Caricamenti::ESTENSIONI_ALLEGATO;
+// Tipi di file e peso massimo li decide il server al salvataggio (Caricamenti), leggendo le
+// Opzioni del componente. Qui servono per avvisare subito chi compila e per far proporre al
+// telefono i file giusti.
+$copertine    = OpzioniHelper::ESTENSIONI_COPERTINA;
+$allegati     = OpzioniHelper::estensioniAllegati();
+$pesoMassimo  = OpzioniHelper::dimensioneMassima();
+$invioMassimo = OpzioniHelper::invioMassimo();
+$pesoAiuto    = $pesoMassimo > 0 ? ' ' . Text::sprintf('COM_CIRCOLARI_MODULO_PESO_MASSIMO', FileHelper::pesoLeggibile($pesoMassimo)) : '';
 
 $wa = $this->getDocument()->getWebAssetManager();
 $wa->useScript('keepalive')
@@ -32,11 +36,13 @@ $wa->useScript('keepalive')
     ->useStyle('com_circolari.sito');
 
 Text::script('COM_CIRCOLARI_MODULO_TIPO_NON_AMMESSO');
+Text::script('COM_CIRCOLARI_MODULO_FILE_TROPPO_GRANDE');
+Text::script('COM_CIRCOLARI_MODULO_INVIO_TROPPO_GRANDE');
 
 $copertina = FileHelper::immagine((string) ($this->item->image ?? ''), Text::_('COM_CIRCOLARI_MODULO_COPERTINA_ATTUALE'), 'com-circolari-modulo__anteprima');
 $prossimo  = 0;
 ?>
-<div class="com-circolari-modulo">
+<div class="com-circolari-modulo<?php echo $this->classi; ?>">
     <h1><?php echo Text::_($id === 0 ? 'COM_CIRCOLARI_MODULO_TITOLO_NUOVA' : 'COM_CIRCOLARI_MODULO_TITOLO_MODIFICA'); ?></h1>
 
     <form action="<?php echo Route::_('index.php?option=com_circolari&view=form&layout=edit&id=' . $id); ?>" method="post" name="adminForm" id="adminForm" class="form-validate" enctype="multipart/form-data">
@@ -52,7 +58,11 @@ $prossimo  = 0;
             ?>
         </fieldset>
 
-        <fieldset class="com-circolari-modulo__sezione">
+        <fieldset class="com-circolari-modulo__sezione"
+            data-peso-massimo="<?php echo (int) $pesoMassimo; ?>"
+            data-peso-leggibile="<?php echo $this->escape(FileHelper::pesoLeggibile($pesoMassimo)); ?>"
+            data-invio-massimo="<?php echo (int) $invioMassimo; ?>"
+            data-invio-leggibile="<?php echo $this->escape(FileHelper::pesoLeggibile($invioMassimo)); ?>">
             <legend><?php echo Text::_('COM_CIRCOLARI_MODULO_SEZIONE_FILE'); ?></legend>
 
             <div class="mb-4">
@@ -71,14 +81,14 @@ $prossimo  = 0;
                     data-estensioni="<?php echo $this->escape(implode(',', $copertine)); ?>"
                     aria-describedby="com-circolari-copertina-aiuto">
                 <div class="form-text" id="com-circolari-copertina-aiuto">
-                    <?php echo Text::sprintf('COM_CIRCOLARI_MODULO_COPERTINA_AIUTO', $this->escape(implode(', ', $copertine))); ?>
+                    <?php echo Text::sprintf('COM_CIRCOLARI_MODULO_COPERTINA_AIUTO', $this->escape(implode(', ', $copertine))) . $this->escape($pesoAiuto); ?>
                 </div>
             </div>
 
             <div class="com-circolari-modulo__allegati" id="com-circolari-allegati">
                 <p class="form-label mb-1"><?php echo Text::_('COM_CIRCOLARI_MODULO_ALLEGATI'); ?></p>
                 <p class="form-text mt-0">
-                    <?php echo Text::sprintf('COM_CIRCOLARI_MODULO_ALLEGATI_AIUTO', $this->escape(implode(', ', $allegati))); ?>
+                    <?php echo Text::sprintf('COM_CIRCOLARI_MODULO_ALLEGATI_AIUTO', $this->escape(implode(', ', $allegati))) . $this->escape($pesoAiuto); ?>
                 </p>
 
                 <div class="com-circolari-modulo__righe" data-righe>

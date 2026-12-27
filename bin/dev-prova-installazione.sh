@@ -10,7 +10,14 @@
 #   2. lo installa una seconda volta sopra se stesso, che e' la strada di un aggiornamento,
 #      e controlla che niente si sia raddoppiato;
 #   3. lo disinstalla e controlla che non resti nulla, tranne i file caricati dagli utenti;
-#   4. lo installa di nuovo, per lasciare l'ambiente pronto all'uso.
+#   4. lo installa di nuovo, da zero, e controlla che i due permessi propri del componente
+#      (vedere le firme, inviare gli avvisi) siano assegnati ai gruppi giusti;
+#   5. cambia quei permessi come farebbe un amministratore, installa ancora (aggiornamento)
+#      e controlla che l'aggiornamento li abbia lasciati come li ha trovati; poi li rimette
+#      com'erano, per lasciare l'ambiente pronto all'uso.
+#
+# I gruppi attesi al punto 4 sono quelli di un Joomla appena installato: gli ambienti di
+# prova nascono cosi' (bin/dev-crea-ambiente.sh).
 #
 # ATTENZIONE: disinstallare cancella le tabelle delle circolari. Se nell'ambiente ci sono
 # circolari lo script si ferma; per proseguire lo stesso: ANCHE_CON_DATI=1.
@@ -124,6 +131,11 @@ id_pacchetto() {
 	sql "SELECT extension_id FROM ${PREFISSO}extensions WHERE type = 'package' AND element = 'pkg_circolari'"
 }
 
+# La regola di un permesso del componente, senza spazi: {"7":1}. NULL se il permesso non ha regola.
+regola_del_permesso() {
+	sql "SELECT JSON_EXTRACT(rules, '\$.\"$1\"') FROM ${PREFISSO}assets WHERE name = 'com_circolari'" | tr -d ' '
+}
+
 installa() {
 	local copia esito=0 prima
 
@@ -170,6 +182,15 @@ controlli_dopo_installazione() {
 	done
 
 	controlla "i file sono al loro posto (${#FILE_ATTESI[@]} controllati)" "0" "$mancanti"
+}
+
+# Dopo un'installazione da zero su un Joomla con i gruppi di partenza.
+controlli_sui_permessi_iniziali() {
+	# Vede le firme chi gestisce il componente: su un Joomla di partenza il gruppo
+	# Administrator (7), e con lui i super utenti, che possono tutto senza regole.
+	controlla "«Vedere le firme» è assegnato a chi gestisce il componente" '{"7":1}' "$(regola_del_permesso circolari.firme)"
+	# Invia gli avvisi chi puo' pubblicare: Manager (6) e Publisher (5), e chi ne discende.
+	controlla "«Inviare gli avvisi» è assegnato a chi può pubblicare" '{"6":1,"5":1}' "$(regola_del_permesso circolari.avvisi)"
 }
 
 controlli_dopo_disinstallazione() {
@@ -266,9 +287,21 @@ for sigla in "${ELENCO[@]}"; do
 		continue
 	fi
 
-	echo "  4. nuova installazione, per lasciare l'ambiente pronto"
+	echo "  4. nuova installazione, da zero"
 	installa || { echo "    ✗ la nuova installazione è fallita"; SBAGLIATI=$((SBAGLIATI + 1)); continue; }
 	controlli_dopo_installazione
+	controlli_sui_permessi_iniziali
+
+	echo "  5. aggiornamento dopo che l'amministratore ha cambiato i permessi"
+	regole_di_partenza="$(sql "SELECT rules FROM ${PREFISSO}assets WHERE name = 'com_circolari'")"
+	# Un permesso dato a un altro gruppo, l'altro tolto del tutto (e' cosi' che Joomla lo
+	# scrive quando l'amministratore rimette tutti i gruppi su «Ereditato»).
+	sql "UPDATE ${PREFISSO}assets SET rules = '{\"circolari.firme\":{\"5\":1}}' WHERE name = 'com_circolari'"
+	installa || { echo "    ✗ l'aggiornamento è fallito"; SBAGLIATI=$((SBAGLIATI + 1)); continue; }
+	controlla "il permesso cambiato a mano è rimasto com'era" '{"5":1}' "$(regola_del_permesso circolari.firme)"
+	controlla "il permesso tolto a mano non è stato riassegnato" 'NULL' "$(regola_del_permesso circolari.avvisi)"
+	sql "UPDATE ${PREFISSO}assets SET rules = '${regole_di_partenza}' WHERE name = 'com_circolari'"
+	controlli_sui_permessi_iniziali
 done
 
 echo ""

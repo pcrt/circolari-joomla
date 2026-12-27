@@ -14,6 +14,7 @@ namespace Pcrt\Component\Circolari\Site\View\Circolare;
 
 use Joomla\CMS\Factory;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
+use Pcrt\Component\Circolari\Site\Helper\PaginaHelper;
 
 /**
  * La pagina di una circolare.
@@ -71,16 +72,18 @@ class HtmlView extends BaseHtmlView
     protected $firma;
 
     /**
-     * Le firme ricevute: solo per chi gestisce il componente.
+     * Le firme ricevute: solo per chi ha il permesso di vederle.
      *
      * @var object[]
      */
     protected $firme = [];
 
     /**
+     * Vero se chi guarda ha il permesso di vedere le firme.
+     *
      * @var boolean
      */
-    protected $puoGestire = false;
+    protected $puoVedereFirme = false;
 
     /**
      * @var boolean
@@ -91,6 +94,13 @@ class HtmlView extends BaseHtmlView
      * @var boolean
      */
     protected $ospite = true;
+
+    /**
+     * Le classi CSS in piu' per il contenitore della pagina, precedute da uno spazio.
+     *
+     * @var string
+     */
+    protected $classi = '';
 
     public function display($tpl = null): void
     {
@@ -106,7 +116,7 @@ class HtmlView extends BaseHtmlView
 
         $this->ospite         = (bool) $utente->guest;
         $this->allegati       = $modello->getAllegati($id);
-        $this->puoGestire     = $utente->authorise('core.manage', 'com_circolari');
+        $this->puoVedereFirme = $utente->authorise('circolari.firme', 'com_circolari');
         $this->puoModificare  = $modello->puoModificare($this->item);
         $this->firmaRichiesta = (int) $this->item->firma_obbligatoria === 1;
 
@@ -115,7 +125,7 @@ class HtmlView extends BaseHtmlView
             $this->puoFirmare  = $modello->puoFirmare($this->item);
             $this->firmaAperta = $modello->firmaAperta($this->item);
             $this->firma       = $this->ospite ? null : $modello->getFirmaUtente($id, (int) $utente->id);
-            $this->firme       = $this->puoGestire ? $modello->getFirme($id) : [];
+            $this->firme       = $this->puoVedereFirme ? $modello->getFirme($id) : [];
         }
 
         // Si contano le letture degli utenti che hanno fatto l'accesso: e' il numero che
@@ -125,6 +135,8 @@ class HtmlView extends BaseHtmlView
         }
 
         $this->preparaDocumento();
+
+        $this->classi = PaginaHelper::classi();
 
         parent::display($tpl);
     }

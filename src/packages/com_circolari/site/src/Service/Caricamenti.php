@@ -16,6 +16,8 @@ use Joomla\CMS\Language\Text;
 use Joomla\Filesystem\Exception\FilesystemException;
 use Joomla\Filesystem\File;
 use Joomla\Input\Input;
+use Pcrt\Component\Circolari\Administrator\Helper\OpzioniHelper;
+use Pcrt\Component\Circolari\Site\Helper\FileHelper;
 
 /**
  * I file caricati dal modulo del sito: la copertina e gli allegati.
@@ -27,28 +29,12 @@ use Joomla\Input\Input;
  * Chi compila non indica mai un percorso: un allegato gia' presente si riconosce dal suo
  * numero, e il percorso si legge dal database. Cosi' dal modulo non si puo' far puntare
  * una circolare a un file qualunque del sito.
+ *
+ * Tipi di file ammessi, peso massimo e cartelle vengono dalle Opzioni del componente
+ * (vedi OpzioniHelper, che le controlla prima di darle).
  */
 final class Caricamenti
 {
-    /**
-     * Tipi di file ammessi per la copertina.
-     */
-    public const ESTENSIONI_COPERTINA = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-
-    /**
-     * Tipi di file ammessi per gli allegati.
-     */
-    public const ESTENSIONI_ALLEGATO = [
-        'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf', 'txt',
-        'jpg', 'jpeg', 'png', 'gif', 'webp',
-    ];
-
-    /**
-     * Cartelle di destinazione, relative alla radice del sito.
-     */
-    public const CARTELLA_ALLEGATI  = 'images/circolari';
-    public const CARTELLA_COPERTINE = 'images/circolari/covers';
-
     /**
      * I file da spostare: «da» e' il file temporaneo, «a» il percorso completo di arrivo.
      *
@@ -92,7 +78,7 @@ final class Caricamenti
         $nuova = $input->files->get('copertina', null, 'raw');
 
         if (self::arrivato($nuova)) {
-            $copertina = $this->accoda($nuova, self::ESTENSIONI_COPERTINA, self::CARTELLA_COPERTINE, 'COM_CIRCOLARI_ERRORE_TIPO_COPERTINA');
+            $copertina = $this->accoda($nuova, OpzioniHelper::ESTENSIONI_COPERTINA, OpzioniHelper::cartellaCopertine(), 'COM_CIRCOLARI_ERRORE_TIPO_COPERTINA');
         }
 
         // Allegati: le righe del modulo, nell'ordine indicato.
@@ -108,6 +94,9 @@ final class Caricamenti
 
         $righe     = (array) $input->post->get('allegati', [], 'array');
         $inviati   = (array) $input->files->get('allegati', [], 'raw');
+
+        $tipiAllegati     = OpzioniHelper::estensioniAllegati();
+        $cartellaAllegati = OpzioniHelper::cartellaAllegati();
         $elenco    = [];
         $nominati  = [];
         $posizione = 0;
@@ -130,7 +119,7 @@ final class Caricamenti
             $nuovo    = ((array) ($inviati[$indice] ?? []))['file'] ?? null;
 
             if (self::arrivato($nuovo)) {
-                $percorso = $this->accoda($nuovo, self::ESTENSIONI_ALLEGATO, self::CARTELLA_ALLEGATI, 'COM_CIRCOLARI_ERRORE_TIPO_ALLEGATO');
+                $percorso = $this->accoda($nuovo, $tipiAllegati, $cartellaAllegati, 'COM_CIRCOLARI_ERRORE_TIPO_ALLEGATO');
             }
 
             // Una riga senza file (aggiunta e lasciata vuota) non e' un allegato.
@@ -244,17 +233,35 @@ final class Caricamenti
             return false;
         }
 
-        $nome = self::nomeDaMostrare((string) ($file['name'] ?? ''));
+        $nome   = self::nomeDaMostrare((string) ($file['name'] ?? ''));
+        $limite = OpzioniHelper::dimensioneMassima();
 
+        // Il server lo ha gia' scartato perche' troppo pesante.
         if ($esito === UPLOAD_ERR_INI_SIZE || $esito === UPLOAD_ERR_FORM_SIZE) {
-            throw new \RuntimeException(Text::sprintf('COM_CIRCOLARI_ERRORE_FILE_TROPPO_GRANDE', $nome), 413);
+            throw new \RuntimeException(self::troppoGrande($nome, $limite), 413);
         }
 
         if ($esito !== UPLOAD_ERR_OK || empty($file['tmp_name']) || !is_uploaded_file((string) $file['tmp_name'])) {
             throw new \RuntimeException(Text::sprintf('COM_CIRCOLARI_ERRORE_FILE_NON_ARRIVATO', $nome), 400);
         }
 
+        // Il server lo ha accettato, ma pesa piu' del limite scelto nelle Opzioni. Il peso
+        // si misura sul file arrivato: quello dichiarato dal browser non fa fede.
+        if ($limite > 0 && (int) @filesize((string) $file['tmp_name']) > $limite) {
+            throw new \RuntimeException(self::troppoGrande($nome, $limite), 413);
+        }
+
         return true;
+    }
+
+    /**
+     * Il messaggio per un file troppo pesante, con il limite quando lo si conosce.
+     */
+    private static function troppoGrande(string $nome, int $limite): string
+    {
+        return $limite > 0
+            ? Text::sprintf('COM_CIRCOLARI_ERRORE_FILE_TROPPO_GRANDE', $nome, FileHelper::pesoLeggibile($limite))
+            : Text::sprintf('COM_CIRCOLARI_ERRORE_FILE_TROPPO_GRANDE_SERVER', $nome);
     }
 
     /**

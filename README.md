@@ -22,10 +22,17 @@ Un solo pacchetto, `pkg_circolari`, che installa tre estensioni:
 - Destinatari scelti per gruppo di utenti.
 - Firma dei destinatari: chi firma sceglie una risposta (per esempio «Ho preso visione»)
   entro una scadenza. Le risposte possibili si definiscono nei tipi di firma.
-- Avviso via email ai destinatari.
+- Avviso via email ai destinatari, quando la circolare è visibile sul sito. I testi
+  predefiniti si scrivono nelle opzioni; ogni tipo di firma può averne di suoi.
 - Elenco delle firme ricevute, con filtri ed esportazione in CSV.
+- Due permessi dedicati, da assegnare ai gruppi che servono: vedere le firme e inviare gli
+  avvisi. All'installazione li ricevono chi gestisce il componente e chi può pubblicare.
 - Inserimento e modifica anche dal sito, per chi ne ha il permesso.
-- Modulo con tre layout: elenco, elenco con lo stato della firma, scorrimento orizzontale.
+- Opzioni per i file caricati dal sito: tipi ammessi, peso massimo, cartelle di destinazione.
+- Pagine senza override, pensate per adattarsi al template: un'opzione aggiunge le classi CSS
+  che servono (vedi «Template»).
+- Modulo con tre layout: elenco, elenco con lo stato della firma, riquadri a scorrimento
+  orizzontale con l'immagine di copertina.
 - Circolari nella ricerca del sito (Smart Search).
 - Interfaccia in italiano e in inglese.
 
@@ -50,6 +57,31 @@ Meglio saperlo prima di installarlo.
 - Joomla 5.4 oppure Joomla 6
 - PHP 8.3 o successivo
 - MySQL 8.0.13 o MariaDB 10.4, o successivi
+
+## Template
+
+Le pagine e il modulo usano le classi di Bootstrap 5, le stesse di Cassiopeia, e non
+installano override. Sono provati con Cassiopeia e con Italia Theme for Joomla 2.1.0.
+
+Con Cassiopeia non c'è nulla da impostare.
+
+Italia Theme for Joomla lascia i margini della pagina alle singole estensioni: senza
+impostazioni le circolari arrivano fino al bordo dello schermo, e i moduli pubblicati nelle
+posizioni `above`, `below` e `user` escono senza margini e senza titolo. Bastano tre
+impostazioni:
+
+| Dove | Impostazione | Valore |
+|---|---|---|
+| Opzioni del componente, scheda «Pagine del sito» | Classi CSS delle pagine | `container` (per esempio `container my-4`, che aggiunge spazio sopra e sotto) |
+| Ogni modulo delle circolari, scheda «Avanzate» | Suffisso classe CSS modulo | `container` (per esempio `container my-5`) |
+| Ogni modulo delle circolari, scheda «Avanzate» | Stile del modulo | `html5`, che mostra anche il titolo del modulo |
+
+Il titolo del modulo esce con il «Tag intestazione» scelto nella stessa scheda. Se una sola
+pagina deve avere un aspetto diverso, la «Classe pagina» della sua voce di menu si aggiunge
+alle classi scritte nelle opzioni.
+
+Le stesse impostazioni servono con ogni template che non mette margini attorno al componente
+e ai moduli.
 
 ## Costruire il pacchetto
 

@@ -12,6 +12,7 @@ namespace Pcrt\Component\Circolari\Administrator\View\Reportfirme;
 
 \defined('_JEXEC') or die;
 
+use Joomla\CMS\Access\Exception\NotAllowed;
 use Joomla\CMS\Helper\ContentHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
@@ -51,6 +52,11 @@ class HtmlView extends BaseHtmlView
 
     public function display($tpl = null): void
     {
+        // Le firme sono dati personali: gestire le circolari non basta per vederle.
+        if (!$this->getCurrentUser()->authorise('circolari.firme', 'com_circolari')) {
+            throw new NotAllowed(Text::_('COM_CIRCOLARI_ERRORE_PERMESSO_FIRME'), 403);
+        }
+
         /** @var \Pcrt\Component\Circolari\Administrator\Model\ReportfirmeModel $modello */
         $modello = $this->getModel();
         $modello->setUseExceptions(true);

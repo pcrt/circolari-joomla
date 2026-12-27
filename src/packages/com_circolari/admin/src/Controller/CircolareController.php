@@ -12,7 +12,6 @@ namespace Pcrt\Component\Circolari\Administrator\Controller;
 
 \defined('_JEXEC') or die;
 
-use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\FormController;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
 use Pcrt\Component\Circolari\Administrator\Service\Notifier;
@@ -34,7 +33,8 @@ class CircolareController extends FormController
 
     /**
      * Dopo un salvataggio riuscito: se chi salva ha chiesto di avvisare i destinatari,
-     * parte l'avviso via email.
+     * parte l'avviso via email. Se si puo' mandare lo decide il servizio degli avvisi
+     * (permesso di chi salva, circolare in pubblicazione).
      *
      * Il numero della circolare si legge dal modello che ha appena salvato: e' l'unico che
      * lo conosce con certezza anche per una circolare nuova.
@@ -60,12 +60,9 @@ class CircolareController extends FormController
             return;
         }
 
-        // Chi salva deve sapere com'e' andata: quanti avvisi sono partiti, oppure nessuno.
-        $partiti = (new Notifier())->sendForCircolare($id, ['onlyIfFirmaObbligatoria' => false]);
+        // Chi salva deve sapere com'e' andata: quanti avvisi sono partiti, oppure perche' nessuno.
+        [$messaggio, $tipo] = (new Notifier())->avvisoChiesto($id, $this->app->getIdentity());
 
-        $this->app->enqueueMessage(
-            Text::plural('COM_CIRCOLARI_N_AVVISI_INVIATI', $partiti),
-            $partiti > 0 ? 'message' : 'warning'
-        );
+        $this->app->enqueueMessage($messaggio, $tipo);
     }
 }

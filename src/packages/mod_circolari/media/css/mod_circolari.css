@@ -31,10 +31,17 @@
   flex: 1 1 12rem;
 }
 
+/* Data e categoria sono piu' piccole, non piu' chiare: il colore resta quello del testo del
+   template, cosi' il contrasto e' il suo. */
 .mod-circolari__data,
 .mod-circolari__meta {
   font-size: 0.875em;
-  opacity: 0.8;
+}
+
+/* I titoli restano riconoscibili come collegamenti anche con i template che tolgono a tutti
+   i collegamenti sottolineatura e colore. */
+.mod-circolari a.mod-circolari__titolo {
+  text-decoration: underline;
 }
 
 .mod-circolari__stato {
@@ -74,6 +81,20 @@
   position: relative;
   flex: 0 0 min(18rem, 80%);
   scroll-snap-align: start;
+}
+
+/* La copertina nei riquadri: sempre la stessa forma, qualunque sia l'immagine caricata. */
+.mod-circolari__copertina {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+/* Il posto della copertina in un riquadro che non ne ha, quando gli altri ce l'hanno. */
+.mod-circolari__copertina--vuota {
+  background-color: rgba(0, 0, 0, 0.06);
 }
 
 .mod-circolari__meta {

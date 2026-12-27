@@ -21,6 +21,7 @@ use Joomla\Database\DatabaseAwareTrait;
 use Joomla\Database\ParameterType;
 use Joomla\Registry\Registry;
 use Pcrt\Component\Circolari\Administrator\Helper\VisibilitaHelper;
+use Pcrt\Component\Circolari\Site\Helper\FileHelper;
 use Pcrt\Component\Circolari\Site\Helper\RouteHelper;
 
 /**
@@ -51,8 +52,8 @@ class CircolariHelper implements DatabaseAwareInterface
     private const MASSIMO = 100;
 
     /**
-     * Le circolari da mostrare, con l'indirizzo della pagina e, per chi ha fatto l'accesso,
-     * la firma gia' messa.
+     * Le circolari da mostrare, con l'indirizzo della pagina, l'immagine di copertina pronta
+     * per la pagina e, per chi ha fatto l'accesso, la firma gia' messa.
      *
      * @param   Registry                 $params  Le opzioni del modulo
      * @param   CMSApplicationInterface  $app     L'applicazione
@@ -171,6 +172,17 @@ class CircolariHelper implements DatabaseAwareInterface
             $circolare->da_firmare   = (int) $circolare->firma_obbligatoria === 1;
             $circolare->firma        = $firme[(int) $circolare->id] ?? null;
             $circolare->firma_aperta = empty($circolare->scadenza) || (string) $circolare->scadenza >= $adesso;
+
+            // La copertina sta accanto al titolo, che dice gia' di che circolare si tratta:
+            // per chi usa un lettore di schermo e' decorativa, quindi senza testo alternativo.
+            // Si carica solo quando sta per entrare nello schermo: i riquadri sono una fila
+            // che si scorre, e molti restano fuori vista.
+            $circolare->copertina = FileHelper::immagine(
+                (string) $circolare->image,
+                '',
+                'mod-circolari__copertina card-img-top',
+                ['loading' => 'lazy', 'decoding' => 'async']
+            );
         }
 
         return $circolari;

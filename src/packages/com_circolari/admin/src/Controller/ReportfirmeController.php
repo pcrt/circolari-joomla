@@ -31,8 +31,8 @@ class ReportfirmeController extends BaseController
     {
         $this->checkToken('get');
 
-        if (!$this->app->getIdentity()->authorise('core.manage', 'com_circolari')) {
-            throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'), 403);
+        if (!$this->app->getIdentity()->authorise('circolari.firme', 'com_circolari')) {
+            throw new \RuntimeException(Text::_('COM_CIRCOLARI_ERRORE_PERMESSO_FIRME'), 403);
         }
 
         /** @var \Pcrt\Component\Circolari\Administrator\Model\ReportfirmeModel $modello */

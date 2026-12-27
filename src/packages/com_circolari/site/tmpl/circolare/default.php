@@ -28,7 +28,7 @@ $allegati   = FileHelper::allegati($this->allegati);
 
 $this->getDocument()->getWebAssetManager()->useStyle('com_circolari.sito');
 ?>
-<article class="com-circolari-circolare">
+<article class="com-circolari-circolare<?php echo $this->classi; ?>">
     <?php if (empty($circolare->pubblica)) : ?>
         <div class="alert alert-warning">
             <?php echo Text::_('COM_CIRCOLARI_NON_PUBBLICA'); ?>
@@ -122,7 +122,7 @@ $this->getDocument()->getWebAssetManager()->useStyle('com_circolari.sito');
         </section>
     <?php endif; ?>
 
-    <?php if ($this->puoGestire && $this->firmaRichiesta) : ?>
+    <?php if ($this->puoVedereFirme && $this->firmaRichiesta) : ?>
         <section class="com-circolari-firme card mt-4" aria-labelledby="com-circolari-firme-titolo">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h2 class="h5 mb-0" id="com-circolari-firme-titolo">

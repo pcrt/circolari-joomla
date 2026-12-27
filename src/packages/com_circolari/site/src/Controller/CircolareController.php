@@ -205,12 +205,11 @@ class CircolareController extends FormController
             return;
         }
 
-        $partiti = (new Notifier())->sendForCircolare($this->salvata, ['onlyIfFirmaObbligatoria' => false]);
+        // Se si puo' mandare lo decide il servizio degli avvisi: permesso di chi salva,
+        // circolare in pubblicazione.
+        [$messaggio, $tipo] = (new Notifier())->avvisoChiesto($this->salvata, $this->app->getIdentity());
 
-        $this->app->enqueueMessage(
-            Text::plural('COM_CIRCOLARI_N_AVVISI_INVIATI', $partiti),
-            $partiti > 0 ? 'message' : 'warning'
-        );
+        $this->app->enqueueMessage($messaggio, $tipo);
     }
 
     /**
@@ -244,7 +243,7 @@ class CircolareController extends FormController
 
         if ($this->app->getIdentity()->guest) {
             $this->setMessage(Text::_('COM_CIRCOLARI_ERRORE_FIRMA_ACCESSO'), 'warning');
-            $this->setRedirect(Route::_('index.php?option=com_users&view=login&return=' . base64_encode($pagina), false));
+            $this->setRedirect(Route::_('index.php?option=com_users&view=login&return=' . rawurlencode(base64_encode($pagina)), false));
 
             return;
         }
@@ -267,7 +266,8 @@ class CircolareController extends FormController
     }
 
     /**
-     * Scarica le firme di una circolare come file CSV. Solo per chi gestisce il componente.
+     * Scarica le firme di una circolare come file CSV. Solo per chi ha il permesso di
+     * vedere le firme.
      *
      * @return  void
      */
@@ -275,7 +275,7 @@ class CircolareController extends FormController
     {
         $this->checkToken('get');
 
-        if (!$this->app->getIdentity()->authorise('core.manage', 'com_circolari')) {
+        if (!$this->app->getIdentity()->authorise('circolari.firme', 'com_circolari')) {
             throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'), 403);
         }
 

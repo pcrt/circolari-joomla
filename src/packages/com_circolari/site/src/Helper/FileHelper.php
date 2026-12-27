@@ -103,14 +103,24 @@ abstract class FileHelper
      */
     private static function peso(string $sulDisco): string
     {
-        $byte = $sulDisco !== '' ? (int) @filesize($sulDisco) : 0;
+        return self::pesoLeggibile($sulDisco !== '' ? (int) @filesize($sulDisco) : 0);
+    }
 
+    /**
+     * Un numero di byte in forma leggibile: «245 kB», «1,2 MB», «10 MB».
+     *
+     * @return  string  Vuoto se il numero non e' positivo
+     */
+    public static function pesoLeggibile(int $byte): string
+    {
         if ($byte <= 0) {
             return '';
         }
 
-        // Senza decimali sotto il megabyte, con uno sopra.
-        return (string) HTMLHelper::_('number.bytes', $byte, 'auto', $byte < 1024 * 1024 ? 0 : 1);
+        // Senza decimali sotto il megabyte e per i megabyte tondi, con uno negli altri casi.
+        $decimali = $byte < 1024 * 1024 || $byte % (1024 * 1024) === 0 ? 0 : 1;
+
+        return (string) HTMLHelper::_('number.bytes', $byte, 'auto', $decimali);
     }
 
     /**
@@ -120,11 +130,12 @@ abstract class FileHelper
      * Joomla) l'elemento le dichiara: la pagina riserva lo spazio e non «salta» quando
      * l'immagine arriva.
      *
-     * @param   string  $valore  Il valore salvato nella circolare
-     * @param   string  $alt     Il testo alternativo; vuoto per un'immagine decorativa
-     * @param   string  $classe  Le classi CSS
+     * @param   string                 $valore  Il valore salvato nella circolare
+     * @param   string                 $alt     Il testo alternativo; vuoto per un'immagine decorativa
+     * @param   string                 $classe  Le classi CSS
+     * @param   array<string, string>  $altri   Altri attributi, per esempio ['loading' => 'lazy']
      */
-    public static function immagine(string $valore, string $alt = '', string $classe = ''): string
+    public static function immagine(string $valore, string $alt = '', string $classe = '', array $altri = []): string
     {
         if (trim($valore) === '') {
             return '';
@@ -150,6 +161,13 @@ abstract class FileHelper
             $attributi['width']   = (string) $larghezza;
             $attributi['height']  = (string) $altezza;
             $attributi['loading'] = 'lazy';
+        }
+
+        foreach ($altri as $nome => $contenuto) {
+            // Solo nomi di attributo semplici, e mai quelli che decidono che cosa si mostra.
+            if (preg_match('/^[a-z][a-z-]*$/', (string) $nome) && !\in_array($nome, ['src', 'alt', 'class'], true)) {
+                $attributi[$nome] = (string) $contenuto;
+            }
         }
 
         $pezzi = [];

@@ -58,6 +58,12 @@ class CircolareModel extends AdminModel
             }
         }
 
+        // «Invia l'avviso» compare solo a chi puo' inviarlo. Il controllo vero e' nel servizio
+        // degli avvisi: una richiesta scritta a mano trova la stessa regola.
+        if (!$this->getCurrentUser()->authorise('circolari.avvisi', 'com_circolari')) {
+            $form->removeField('notify');
+        }
+
         return $form;
     }
 

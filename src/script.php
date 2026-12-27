@@ -9,10 +9,12 @@
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Access\Access;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Installer\InstallerScriptInterface;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Table\Asset;
 use Joomla\CMS\Table\Category;
 use Joomla\CMS\User\UserFactoryInterface;
 use Joomla\Component\Finder\Administrator\Indexer\Indexer;
@@ -42,10 +44,27 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
     private const JOOMLA_MINIMO = '5.4.0';
 
     /**
+     * I due permessi propri del componente e, per ciascuno, il permesso di Joomla da cui
+     * prende la prima assegnazione: vede le firme chi oggi gestisce il componente, invia
+     * gli avvisi chi oggi puo' pubblicare. Sono nati con la versione indicata sotto.
+     */
+    private const PERMESSI_PROPRI = [
+        'circolari.firme'  => 'core.manage',
+        'circolari.avvisi' => 'core.edit.state',
+    ];
+    private const VERSIONE_DEI_PERMESSI = '2.0.0';
+
+    /**
      * Il plugin di ricerca c'era gia' prima di questa installazione?
      * Serve a postflight(): un plugin nuovo si accende, uno che c'era si lascia com'e'.
      */
     private bool $pluginPresentePrima = false;
+
+    /**
+     * La versione del componente che c'era prima di questa installazione; vuota se non c'era.
+     * Serve a postflight(): i permessi propri si assegnano una volta sola.
+     */
+    private string $componentePrima = '';
 
     public function preflight(string $type, InstallerAdapter $adapter): bool
     {
@@ -72,7 +91,7 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
         // Una versione piu' vecchia sopra una piu' nuova non si installa: il codice vecchio
         // non conosce le tabelle come le ha lasciate quello nuovo, e Joomla da solo non lo
         // impedisce.
-        $installata = $this->versioneInstallata();
+        $installata = $this->versioneDi('package', 'pkg_circolari');
         $nuova      = (string) $adapter->getManifest()->version;
 
         if ($installata !== '' && $nuova !== '' && version_compare($nuova, $installata, '<')) {
@@ -82,6 +101,7 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
         }
 
         $this->pluginPresentePrima = $this->idEstensione('plugin', 'circolari', 'finder') > 0;
+        $this->componentePrima     = $this->versioneDi('component', 'com_circolari');
 
         return true;
     }
@@ -124,6 +144,13 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
         $this->creaCategoriaIniziale();
         $this->creaCartelle();
 
+        // I permessi propri si assegnano a chi installa per la prima volta e a chi arriva da
+        // una versione che non li aveva. Dopo, chi li ha lo decide l'amministratore, e un
+        // aggiornamento non deve rimettere quello che lui ha tolto.
+        if ($this->componentePrima === '' || version_compare($this->componentePrima, self::VERSIONE_DEI_PERMESSI, '<')) {
+            $this->assegnaPermessiPropri();
+        }
+
         return true;
     }
 
@@ -148,18 +175,114 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
         $lingua->load('pkg_circolari.sys', JPATH_SITE);
     }
 
-    private function versioneInstallata(): string
+    /**
+     * La versione installata di un'estensione; stringa vuota se non e' installata.
+     */
+    private function versioneDi(string $tipo, string $elemento): string
     {
         $db    = $this->getDatabase();
         $query = $db->createQuery()
             ->select($db->quoteName('manifest_cache'))
             ->from($db->quoteName('#__extensions'))
-            ->where($db->quoteName('type') . ' = ' . $db->quote('package'))
-            ->where($db->quoteName('element') . ' = ' . $db->quote('pkg_circolari'));
+            ->where($db->quoteName('type') . ' = ' . $db->quote($tipo))
+            ->where($db->quoteName('element') . ' = ' . $db->quote($elemento));
 
         $cache = json_decode((string) $db->setQuery($query)->loadResult(), true);
 
         return \is_array($cache) ? (string) ($cache['version'] ?? '') : '';
+    }
+
+    /**
+     * Assegna i due permessi propri del componente ai gruppi che finora potevano fare la
+     * stessa cosa con un permesso di Joomla.
+     *
+     * Senza questo passaggio i due permessi nascerebbero senza nessun gruppo: dopo
+     * l'installazione solo i super utenti vedrebbero le firme e potrebbero inviare gli
+     * avvisi, e chi pubblica le circolari si troverebbe senza l'interruttore dell'avviso.
+     * Un permesso che ha gia' una regola non si tocca.
+     */
+    private function assegnaPermessiPropri(): void
+    {
+        try {
+            // Le regole lette prima di questa installazione non valgono piu'.
+            Access::clearStatics();
+
+            $asset = new Asset($this->getDatabase());
+
+            if (!$asset->loadByName('com_circolari')) {
+                throw new \RuntimeException('com_circolari: asset non trovato');
+            }
+
+            $regole   = json_decode((string) $asset->rules, true);
+            $regole   = \is_array($regole) ? $regole : [];
+            $cambiate = false;
+
+            foreach (self::PERMESSI_PROPRI as $proprio => $modello) {
+                if (\array_key_exists($proprio, $regole)) {
+                    continue;
+                }
+
+                $regole[$proprio] = $this->gruppiConIlPermesso($modello);
+                $cambiate         = true;
+            }
+
+            if (!$cambiate) {
+                return;
+            }
+
+            $asset->rules = (string) json_encode($regole);
+
+            if (!$asset->check() || !$asset->store()) {
+                throw new \RuntimeException((string) $asset->getError());
+            }
+
+            Access::clearStatics();
+        } catch (\Throwable $errore) {
+            // Non si fa fallire l'installazione: i permessi si assegnano in un minuto dalle
+            // Opzioni del componente. Ma si dice, invece di lasciare funzioni che non compaiono.
+            Factory::getApplication()->enqueueMessage(Text::_('PKG_CIRCOLARI_AVVISO_PERMESSI'), 'warning');
+        }
+    }
+
+    /**
+     * La regola che da' un permesso nuovo agli stessi gruppi che hanno gia' un permesso di
+     * Joomla sul componente.
+     *
+     * In Joomla un gruppo eredita dal gruppo da cui discende: basta scrivere la regola dove
+     * il permesso comincia («consentito») e, se un gruppo piu' in basso lo ha negato, dove
+     * finisce («negato»). Il risultato vale per ogni gruppo quanto il permesso preso a modello.
+     *
+     * @param   string  $modello  Il permesso di Joomla da imitare, per esempio core.manage
+     *
+     * @return  array<int, int>  numero del gruppo => 1 (consentito) oppure 0 (negato)
+     */
+    private function gruppiConIlPermesso(string $modello): array
+    {
+        $db    = $this->getDatabase();
+        $query = $db->createQuery()
+            ->select($db->quoteName(['id', 'parent_id']))
+            ->from($db->quoteName('#__usergroups'))
+            ->order($db->quoteName('lft') . ' ASC');
+
+        $regola = [];
+        $loHa   = [];
+
+        // In ordine di albero: ogni gruppo viene dopo quello da cui discende.
+        foreach ($db->setQuery($query)->loadObjectList() ?: [] as $gruppo) {
+            $id        = (int) $gruppo->id;
+            $loHa[$id] = (bool) Access::checkGroup($id, $modello, 'com_circolari');
+
+            // I super utenti possono gia' tutto: una regola per loro non cambierebbe niente.
+            if (Access::checkGroup($id, 'core.admin')) {
+                continue;
+            }
+
+            if ($loHa[$id] !== ($loHa[(int) $gruppo->parent_id] ?? false)) {
+                $regola[$id] = $loHa[$id] ? 1 : 0;
+            }
+        }
+
+        return $regola;
     }
 
     private function idEstensione(string $tipo, string $elemento, string $cartella = ''): int

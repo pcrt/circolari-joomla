@@ -48,9 +48,27 @@ abstract class VisibilitaHelper
     {
         $livelli = array_values(array_unique(array_map('intval', $utente->getAuthorisedViewLevels())));
 
+        $query->whereIn($db->quoteName('cat.access'), $livelli ?: [0]);
+
+        self::filtraInPubblicazione($query, $db, $ancheFuoriDate);
+    }
+
+    /**
+     * La parte della regola che non dipende da chi guarda: circolare pubblicata, categoria
+     * pubblicata, data di oggi fra inizio e fine pubblicazione.
+     *
+     * La lettura deve avere le tabelle «c» e «cat», come per filtra().
+     *
+     * @param   QueryInterface     $query            La lettura da completare
+     * @param   DatabaseInterface  $db               Il database
+     * @param   boolean            $ancheFuoriDate   Vero per non guardare le date
+     *
+     * @return  void
+     */
+    public static function filtraInPubblicazione(QueryInterface $query, DatabaseInterface $db, bool $ancheFuoriDate = false): void
+    {
         $query->where($db->quoteName('c.state') . ' = 1')
-            ->where($db->quoteName('cat.published') . ' = 1')
-            ->whereIn($db->quoteName('cat.access'), $livelli ?: [0]);
+            ->where($db->quoteName('cat.published') . ' = 1');
 
         if ($ancheFuoriDate) {
             return;
@@ -62,6 +80,31 @@ abstract class VisibilitaHelper
             ->where('(' . $db->quoteName('c.publish_down') . ' IS NULL OR ' . $db->quoteName('c.publish_down') . ' >= :visibileAl)')
             ->bind(':visibileDal', $adesso)
             ->bind(':visibileAl', $adesso);
+    }
+
+    /**
+     * Vero se la circolare e' in pubblicazione in questo momento, per chiunque abbia il
+     * livello di accesso della sua categoria.
+     *
+     * Serve a decidere se l'avviso via email puo' partire: i destinatari sono utenti
+     * diversi da chi salva, quindi qui il livello di accesso non si confronta con nessuno.
+     */
+    public static function inPubblicazione(DatabaseInterface $db, int $id): bool
+    {
+        if ($id <= 0) {
+            return false;
+        }
+
+        $query = $db->createQuery()
+            ->select('COUNT(*)')
+            ->from($db->quoteName('#__circolari', 'c'))
+            ->where($db->quoteName('c.id') . ' = :circolare')
+            ->bind(':circolare', $id, ParameterType::INTEGER);
+
+        self::unisciCategoria($query, $db);
+        self::filtraInPubblicazione($query, $db);
+
+        return (int) $db->setQuery($query)->loadResult() > 0;
     }
 
     /**
