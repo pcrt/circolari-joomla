@@ -6,14 +6,17 @@
 		description="COM_CIRCOLARI_CONFIG_NOTIFICHE_DESC"
 	>
 		<!-- Per un gruppo con una lista di distribuzione: l'avviso parte una volta sola verso
-		     la lista, invece che a ciascun utente del gruppo. -->
+		     la lista, invece che a ciascun utente del gruppo.
+		     Il layout e' quello a righe: nella pagina delle opzioni, che ha a fianco l'elenco dei
+		     componenti, la tabella non ci sta e i pulsanti per aggiungere e togliere escono
+		     dal riquadro. -->
 		<field
 			name="indirizzi_gruppo"
 			type="subform"
 			label="COM_CIRCOLARI_CONFIG_LISTE_LABEL"
 			description="COM_CIRCOLARI_CONFIG_LISTE_DESC"
 			multiple="true"
-			layout="joomla.form.field.subform.repeatable-table"
+			layout="joomla.form.field.subform.repeatable"
 			>
 			<form>
 				<field

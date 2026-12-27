@@ -19,7 +19,9 @@
 
 		<!-- I pulsanti fra cui sceglie chi firma. Senza pulsanti il tipo serve solo per
 		     l'avviso via email. Il numero nascosto tiene fermo ogni pulsante quando lo si
-		     rinomina: chi ha gia' firmato ha scelto quel pulsante. -->
+		     rinomina: chi ha gia' firmato ha scelto quel pulsante.
+		     Il layout e' quello a righe e non quello a tabella: la tabella da' una colonna
+		     anche al numero nascosto, e la colonna resta vuota. -->
 		<field
 			name="bottoni_firma"
 			type="subform"
@@ -27,7 +29,7 @@
 			description="COM_CIRCOLARI_FIELD_PULSANTI_DESC"
 			formsource="administrator/components/com_circolari/forms/bottoni_firma.xml"
 			multiple="true"
-			layout="joomla.form.field.subform.repeatable-table"
+			layout="joomla.form.field.subform.repeatable"
 		/>
 
 		<field

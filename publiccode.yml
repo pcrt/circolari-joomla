@@ -1,0 +1,155 @@
+# Scheda per il catalogo del software open source di Developers Italia
+# (https://developers.italia.it/it/software), secondo lo standard publiccode.yml
+# (https://publiccodeyml.github.io/v0/).
+#
+# A ogni versione si aggiornano softwareVersion (il build controlla che sia la stessa dei
+# manifest) e releaseDate, che si scrive al momento del rilascio nella forma AAAA-MM-GG.
+
+publiccodeYmlVersion: "0"
+
+name: Circolari Online
+url: "https://github.com/pcrt/circolari-joomla"
+softwareVersion: "2.0.0"
+
+platforms:
+  - web
+
+categories:
+  - content-management
+  - communications
+  - document-management
+
+developmentStatus: stable
+
+softwareType: "addon"
+
+intendedAudience:
+  scope:
+    - education
+    - local-authorities
+  countries:
+    - IT
+
+description:
+  it:
+    localisedName: Circolari Online
+    shortDescription: >-
+      Le circolari di una scuola o di un ente su Joomla 5 e 6: allegati, destinatari per
+      gruppo, firma di presa visione e avviso via email.
+    longDescription: |
+      **Circolari Online** è un pacchetto di estensioni gratuito e open source che aggiunge
+      al sito Joomla di una scuola o di un ente la gestione delle circolari. Si installa
+      come una normale estensione, gira sul server dell'ente con i suoi dati e non richiede
+      abbonamenti a piattaforme esterne.
+
+      Ogni circolare ha testo, immagine di copertina e allegati, sta in una categoria ed è
+      rivolta a uno o più gruppi di utenti. Quando serve, i destinatari la firmano entro una
+      scadenza scegliendo una risposta, per esempio «Ho preso visione» oppure «Aderisco» e
+      «Non aderisco». La segreteria vede chi ha risposto, che cosa e quando, ed esporta
+      l'elenco in CSV.
+
+      Gli avvisi via email ai destinatari vengono messi in coda e spediti a gruppi dalle
+      attività pianificate di Joomla: il salvataggio resta veloce anche con centinaia di
+      destinatari, e una pagina mostra com'è andato ogni avviso e permette di riprovare o
+      annullare.
+
+      Il pacchetto comprende un modulo con tre layout (elenco, elenco con lo stato della
+      firma, riquadri a scorrimento) e un plugin che mette le circolari nella ricerca del
+      sito. Le circolari si possono scrivere anche dal sito, da chi ne ha il permesso. Due
+      permessi dedicati decidono chi può vedere le firme e chi può inviare gli avvisi.
+
+      Le pagine non usano override e si adattano al template: sono provate con Cassiopeia e
+      con Italia Theme for Joomla.
+
+      Il progetto dichiara anche ciò che non fa: la visibilità si decide per categoria e non
+      per singola circolare, gli allegati sono file pubblici, la firma è una presa visione e
+      non una firma digitale, non ci sono collegamenti con il registro elettronico né
+      accesso con SPID o CIE. Una nota per chi installa descrive quali dati personali
+      vengono trattati, chi li vede e come si cancellano.
+
+      **Requisiti:** Joomla 5.4 o 6, PHP 8.3 o successivi, MySQL 8.0.13 o MariaDB 10.4 o
+      successivi.
+    documentation: "https://github.com/pcrt/circolari-joomla/blob/main/docs/guida.md"
+    features:
+      - Circolari con allegati, categorie e immagine di copertina
+      - Destinatari per gruppo di utenti
+      - Firma di presa visione con scadenza e risposte configurabili
+      - Avvisi via email in coda, spediti a gruppi dalle attività pianificate
+      - Firme ricevute con filtri ed esportazione in CSV
+      - Inserimento e modifica anche dal sito
+      - Modulo con tre layout e circolari nella ricerca del sito
+      - Permessi dedicati per vedere le firme e inviare gli avvisi
+      - Interfaccia in italiano e in inglese
+    screenshots:
+      - docs/img/05-sito-elenco.png
+      - docs/img/06-sito-circolare-firma.png
+      - docs/img/01-amministrazione-elenco.png
+      - docs/img/03-amministrazione-destinatari-firma.png
+      - docs/img/08-avvisi-via-email.png
+  en:
+    localisedName: Circolari Online
+    shortDescription: >-
+      School and public-body circulars for Joomla 5 and 6: attachments, recipients by user
+      group, read-and-sign receipts and email notices.
+    longDescription: |
+      **Circolari Online** is an open source extension package that adds circulars
+      (internal notices) to the Joomla site of an Italian school or public body. It installs
+      like any Joomla extension and runs on the organisation's own server, with its own
+      data and no subscription to an external platform.
+
+      Each circular has text, a cover image and attachments, belongs to a category and is
+      addressed to one or more user groups. When needed, recipients sign it before a
+      deadline by choosing an answer, such as "I have read it" or "I accept" and "I do not
+      accept". Staff can see who answered, what and when, and export the list as CSV.
+
+      Email notices to recipients are queued and sent in batches by Joomla scheduled tasks,
+      so saving stays fast even with hundreds of recipients. A page shows the outcome of
+      each notice and lets staff retry or cancel.
+
+      The package includes a module with three layouts and a plugin that adds circulars to
+      the site search (Smart Search). Circulars can also be written from the site frontend
+      by users with the right permission. Two dedicated permissions decide who can see
+      signatures and who can send notices.
+
+      Pages use no template overrides and are tested with Cassiopeia and with Italia Theme
+      for Joomla.
+
+      The project also states what it does not do: visibility is decided per category and
+      not per circular, attachments are public files, the signature is a read receipt and
+      not a digital signature, and there is no integration with electronic school registers
+      or SPID/CIE login.
+
+      **Requirements:** Joomla 5.4 or 6, PHP 8.3 or later, MySQL 8.0.13 or MariaDB 10.4 or
+      later.
+    documentation: "https://github.com/pcrt/circolari-joomla/blob/main/docs/guida.md"
+    features:
+      - Circulars with attachments, categories and cover image
+      - Recipients by user group
+      - Read-and-sign receipts with deadline and configurable answers
+      - Queued email notices sent in batches by scheduled tasks
+      - Received signatures with filters and CSV export
+      - Frontend submission and editing
+      - Module with three layouts and site search integration
+      - Dedicated permissions for signatures and notices
+      - Interface in Italian and English
+
+legal:
+  license: GPL-2.0-or-later
+  mainCopyrightOwner: Eddy Prosperi
+
+maintenance:
+  type: "internal"
+  contacts:
+    - name: Eddy Prosperi
+      email: "eddy.prosperi@protocollicreativi.it"
+      affiliation: Protocolli Creativi
+
+localisation:
+  localisationReady: true
+  availableLanguages:
+    - it
+    - en
+
+organisation:
+  uri: "https://www.protocollicreativi.it"
+  name: Protocolli Creativi S.r.l.

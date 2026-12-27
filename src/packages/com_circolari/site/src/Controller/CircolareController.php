@@ -244,8 +244,11 @@ class CircolareController extends FormController
         $pagina   = Route::_(RouteHelper::circolare($id), false);
 
         if ($this->app->getIdentity()->guest) {
+            // Alla pagina di accesso va l'indirizzo interno (index.php?option=...), non $pagina:
+            // quello gia' passato da Route::_() comincia con una barra, Joomla non lo riconosce
+            // come indirizzo del sito e dopo l'accesso manderebbe al profilo.
             $this->setMessage(Text::_('COM_CIRCOLARI_ERRORE_FIRMA_ACCESSO'), 'warning');
-            $this->setRedirect(Route::_('index.php?option=com_users&view=login&return=' . rawurlencode(base64_encode($pagina)), false));
+            $this->setRedirect(RouteHelper::accesso($id > 0 ? RouteHelper::circolare($id) : RouteHelper::elenco()));
 
             return;
         }

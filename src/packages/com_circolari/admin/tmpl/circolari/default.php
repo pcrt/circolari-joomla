@@ -29,6 +29,10 @@ $listDirn  = $this->escape($this->state->get('list.direction'));
 $canEdit   = $user->authorise('core.edit', 'com_circolari');
 $saveOrder = $listOrder === 'a.ordering';
 
+// L'indirizzo per salvare l'ordine delle righe: serve solo quando l'elenco e' ordinato
+// per posizione e ha qualcosa da mostrare.
+$saveOrderingUrl = '';
+
 if ($saveOrder && !empty($this->items)) {
     $saveOrderingUrl = 'index.php?option=com_circolari&task=circolari.saveOrderAjax&tmpl=component&' . Session::getFormToken() . '=1';
     HTMLHelper::_('draggablelist.draggable');

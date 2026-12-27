@@ -65,6 +65,8 @@ const SITI_AMMESSI = [
     'developer.joomla.org', 'extensions.joomla.org', 'downloads.joomla.org',
     'www.w3.org',                 // spazi dei nomi XML e SVG
     'developers.italia.it', 'docs.italia.it', 'yml.publiccode.tools',
+    'publiccodeyml.github.io',    // lo standard publiccode.yml, nel suo sito nuovo
+    'ddev.com',                   // lo strumento degli ambienti di prova
     'protocollicreativi.it', 'www.protocollicreativi.it',  // chi mantiene il progetto
     'example.com', 'www.example.com', 'example.org', 'example.net',
 ];

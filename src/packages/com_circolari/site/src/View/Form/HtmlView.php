@@ -15,9 +15,9 @@ namespace Pcrt\Component\Circolari\Site\View\Form;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
-use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Pcrt\Component\Circolari\Site\Helper\PaginaHelper;
+use Pcrt\Component\Circolari\Site\Helper\RouteHelper;
 
 /**
  * Il modulo per inserire o modificare una circolare dal sito.
@@ -71,9 +71,7 @@ class HtmlView extends BaseHtmlView
         // Chi non ha fatto l'accesso va alla pagina di accesso, e poi torna qui.
         if ($utente->guest) {
             $app->enqueueMessage(Text::_('JGLOBAL_YOU_MUST_LOGIN_FIRST'), 'warning');
-            $app->redirect(
-                Route::_('index.php?option=com_users&view=login&return=' . rawurlencode(base64_encode(Uri::getInstance()->toString())), false)
-            );
+            $app->redirect(RouteHelper::accesso(Uri::getInstance()->toString()));
 
             return;
         }

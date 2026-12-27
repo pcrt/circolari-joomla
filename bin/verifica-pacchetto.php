@@ -17,8 +17,9 @@
  *
  * I CONTROLLI
  *   [X] ogni file XML e JSON si legge
- *   [V] la versione e' una sola: uguale nei cinque manifest, e ha il suo file di
- *       aggiornamento dello schema
+ *   [V] la versione e' una sola: uguale nei cinque manifest, con il suo file di
+ *       aggiornamento dello schema, e riportata dai file che accompagnano il pacchetto
+ *       (server degli aggiornamenti, publiccode.yml, CHANGELOG.md)
  *   [A] c'e' nel sorgente ma non nel pacchetto          -> qualcuno se n'e' dimenticato
  *   [B] un manifest lo promette ma non c'e'              -> l'installazione fallirebbe
  *   [C] c'e' nel pacchetto ma nessun manifest lo installa -> Joomla lo ignora in silenzio
@@ -391,6 +392,49 @@ if (count(array_unique($versioni)) > 1) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// [V] La stessa versione nei file che accompagnano il pacchetto
+//
+// Il numero di versione sta anche in tre file che non viaggiano nello zip: il server degli
+// aggiornamenti, la scheda per il catalogo del software e l'elenco delle novita'. Se uno
+// resta indietro non si rompe niente e nessuno se ne accorge: Joomla non propone
+// l'aggiornamento, il catalogo mostra la versione di prima. Ognuno si controlla se c'e'.
+// ─────────────────────────────────────────────────────────────────────────────
+$versione = (string) (reset($versioni) ?: '');
+
+if ($versione !== '' && count(array_unique($versioni)) === 1) {
+    $scritta = preg_quote($versione, '~');
+    $accanto = [
+        // file => [che cosa deve contenere, come lo si dice a chi legge l'errore]
+        'updateserver/pkg_circolari.xml' => [
+            '~<version>' . $scritta . '</version>~',
+            "un blocco <update> con <version>{$versione}</version>",
+        ],
+        'publiccode.yml' => [
+            '~^softwareVersion:\s*["\']?' . $scritta . '["\']?\s*$~m',
+            "la riga softwareVersion: \"{$versione}\"",
+        ],
+        'CHANGELOG.md' => [
+            '~^## ' . $scritta . '(?![0-9.])~m',
+            "un titolo «## {$versione}»",
+        ],
+    ];
+
+    foreach ($accanto as $file => [$modello, $atteso]) {
+        $percorso = $radice . '/' . $file;
+
+        if (is_file($percorso) && !preg_match($modello, (string) file_get_contents($percorso))) {
+            $errori[] = "[V] {$file} non parla della versione {$versione}: manca {$atteso}";
+        }
+    }
+
+    $aggiornamenti = $radice . '/updateserver/pkg_circolari.xml';
+
+    if (is_file($aggiornamenti) && !str_contains((string) file_get_contents($aggiornamenti), "/pkg_circolari-{$versione}.zip")) {
+        $errori[] = "[V] updateserver/pkg_circolari.xml non indica il file pkg_circolari-{$versione}.zip";
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // [L] Licenza e accesso diretto in ogni file PHP
 //
 // La vetrina delle estensioni Joomla respinge un pacchetto anche per un solo file PHP senza
@@ -540,6 +584,7 @@ if ($errori) {
         . "      viaggia nello zip e non arriva mai sul sito. Va dichiarato nel manifest.\n"
         . "  [V] La versione si scrive nei cinque manifest e deve essere la stessa; ogni\n"
         . "      versione ha il suo file in sql/updates/mysql/, anche se lo schema non cambia.\n"
+        . "      La riportano anche updateserver/pkg_circolari.xml, publiccode.yml e CHANGELOG.md.\n"
         . "  [L] Ogni file PHP comincia con l'avviso di licenza e blocca l'accesso diretto.\n"
         . "  [I] Italiano e inglese hanno gli stessi file, le stesse chiavi e, in ogni testo, gli\n"
         . "      stessi segnaposto (%s, %d...).\n\n");

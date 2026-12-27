@@ -1,0 +1,181 @@
+# CI di Circolari Online
+#
+# Cinque controlli, a ogni push e a ogni pull request. Tutti bloccanti: un controllo che
+# non blocca si impara a ignorarlo.
+#   1. sintassi   php -l su tutti i file PHP, con PHP 8.3, 8.4 e 8.5
+#   2. xml        tutti i file XML devono essere ben formati
+#   3. pacchetto  costruisce lo zip con i guardiani (bin/build.sh), poi mette alla prova i
+#                 guardiani stessi (bin/prova-guardiani.sh)
+#   4. analisi    analisi statica con PHPStan, contro il codice di Joomla 5.4 e di Joomla 6
+#   5. scheda     publiccode.yml, la scheda per il catalogo del software pubblico, passa il
+#                 validatore ufficiale di Developers Italia
+#
+# PERCHE' L'ANALISI STATICA
+# Il controllo di sintassi non vede una variabile rimasta senza valore ne' un metodo che
+# non esiste: il file "compila" e l'errore arriva sul sito, la prima volta che qualcuno
+# passa da quella riga. L'analisi legge il codice insieme a quello di Joomla e li trova
+# prima. Si fa contro le due versioni perche' un metodo puo' esistere in una sola.
+#
+# COSA NON FA
+# Non avvia Joomla e non tocca un database. Le prove sul pacchetto installato
+# (installazione, aggiornamento, disinstallazione, bin/dev-prova-installazione.sh) vogliono
+# due siti di prova e si fanno in locale prima di ogni versione.
+#
+# Il guardiano dei dati qui lavora con le sole regole generali: l'elenco riservato sta fuori
+# dal repository, sul computer di chi rilascia (vedi bin/verifica-dati.php).
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  sintassi:
+    name: Sintassi con PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.3", "8.4", "8.5"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepara PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      # display_errors acceso: un avviso di deprecazione in fase di lettura (una sintassi
+      # che la versione successiva di PHP toglie) deve vedersi qui, non sul sito.
+      - name: Controlla tutti i file PHP
+        run: |
+          esito=0
+          while IFS= read -r file; do
+            uscita="$(php -d display_errors=1 -d error_reporting=-1 -l "$file" 2>&1)" || { echo "$uscita"; esito=1; continue; }
+            if echo "$uscita" | grep -q -i -e 'deprecated' -e 'warning'; then
+              echo "$uscita"
+              esito=1
+            fi
+          done < <(find . -type f -name '*.php' -not -path './.git/*' | sort)
+          exit $esito
+
+  xml:
+    name: XML ben formato
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepara PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          coverage: none
+
+      - name: Controlla tutti i file XML
+        run: |
+          php -r '
+            $errori = 0;
+            $file   = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(".", FilesystemIterator::SKIP_DOTS));
+            foreach ($file as $voce) {
+              $percorso = $voce->getPathname();
+              if (strtolower($voce->getExtension()) !== "xml" || str_contains($percorso, "/.git/")) {
+                continue;
+              }
+              libxml_use_internal_errors(true);
+              libxml_clear_errors();
+              if (simplexml_load_file($percorso) === false) {
+                echo "NON VALIDO: $percorso" . PHP_EOL;
+                foreach (libxml_get_errors() as $errore) {
+                  echo "  riga " . $errore->line . ": " . trim($errore->message) . PHP_EOL;
+                }
+                $errori = 1;
+              }
+            }
+            exit($errori);
+          '
+
+  pacchetto:
+    name: Il pacchetto si costruisce ed è completo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepara PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          coverage: none
+
+      - name: Costruisci il pacchetto con i guardiani
+        run: bash bin/build.sh
+
+      # Serve a guardarlo quando qualcosa non torna, senza doverlo ricostruire.
+      - name: Conserva il pacchetto
+        uses: actions/upload-artifact@v4
+        with:
+          name: pkg_circolari
+          path: dist/*.zip
+          retention-days: 14
+
+      # Un guardiano che non si accorge di niente e' peggio di un guardiano che non c'e'.
+      # Qui si rimettono nel codice, uno alla volta, i guasti che devono riconoscere, e si
+      # pretende che il build si fermi, e per quel motivo.
+      - name: Metti alla prova i guardiani
+        run: bash bin/prova-guardiani.sh
+
+  analisi:
+    name: Analisi statica con Joomla ${{ matrix.joomla }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - joomla: "5"
+            php: "8.3"
+          - joomla: "6"
+            php: "8.4"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepara PHP ${{ matrix.php }} e PHPStan
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: phpstan:2.4.1
+
+      # Il codice di Joomla si prende dall'immagine ufficiale, senza avviarla: serve solo
+      # per conoscerne le classi. L'etichetta (5, 6) segue l'ultima versione di quel ramo,
+      # cosi' una novita' di Joomla che ci riguarda si vede qui.
+      - name: Prendi il codice di Joomla ${{ matrix.joomla }}
+        run: |
+          docker pull --quiet "joomla:${{ matrix.joomla }}"
+          contenitore="$(docker create "joomla:${{ matrix.joomla }}")"
+          docker cp "$contenitore:/usr/src/joomla" "$RUNNER_TEMP/joomla"
+          docker rm "$contenitore" > /dev/null
+          grep -E 'const (MAJOR|MINOR|PATCH)_VERSION' "$RUNNER_TEMP/joomla/libraries/src/Version.php"
+
+      - name: Analizza il codice (phpstan.neon.dist)
+        env:
+          JOOMLA: ${{ runner.temp }}/joomla
+        run: phpstan analyse --no-progress --memory-limit=2G
+
+  scheda:
+    name: La scheda publiccode.yml è valida
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Il validatore ufficiale: lo stesso controllo che fa il catalogo prima di pubblicare
+      # la scheda. Senza rete: guarda la scheda e i file che cita (le schermate), non che
+      # gli indirizzi rispondano. Un sito di altri che non risponde non deve fermare la CI.
+      - name: Controlla publiccode.yml
+        uses: italia/publiccode-parser-action@v1
+        with:
+          publiccode: publiccode.yml
+          no-network: true

@@ -100,7 +100,9 @@ $canEdit   = $this->getCurrentUser()->authorise('core.edit', 'com_circolari');
                                         <?php else : ?>
                                             <?php echo $this->escape($titolo); ?>
                                         <?php endif; ?>
-                                        <div class="small fw-normal break-word">
+                                        <?php // «text-break» e non «break-word»: nell'amministrazione di Joomla la seconda spezza le
+                                        // parole ovunque (serve agli alias), la prima solo quelle che non stanno in una riga. ?>
+                                        <div class="small fw-normal text-break">
                                             <?php echo Text::sprintf('COM_CIRCOLARI_AVVISI_OGGETTO', $this->escape((string) $item->oggetto)); ?>
                                         </div>
                                         <div class="small fw-normal">
@@ -115,7 +117,7 @@ $canEdit   = $this->getCurrentUser()->authorise('core.edit', 'com_circolari');
                                     <td class="small">
                                         <span class="badge <?php echo AvvisiHelper::colore($item->stato); ?>"><?php echo AvvisiHelper::nome($item->stato); ?></span>
                                         <?php if ($errore !== '' && ((int) $item->in_attesa > 0 || (int) $item->falliti > 0)) : ?>
-                                            <div class="break-word"><?php echo Text::sprintf('COM_CIRCOLARI_AVVISI_ULTIMO_ERRORE', $this->escape($errore)); ?></div>
+                                            <div class="text-break"><?php echo Text::sprintf('COM_CIRCOLARI_AVVISI_ULTIMO_ERRORE', $this->escape($errore)); ?></div>
                                         <?php endif; ?>
                                         <?php if ($nota !== '' && (int) $item->annullati > 0) : ?>
                                             <div><?php echo Text::sprintf('COM_CIRCOLARI_AVVISI_MOTIVO_ANNULLATI', $this->escape($nota)); ?></div>

@@ -47,6 +47,13 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
     private const JOOMLA_MINIMO = '5.4.0';
 
     /**
+     * La prima versione pubblicata. Quelle di prima non sono mai state distribuite: un sito
+     * che ne avesse una ha tabelle dallo stesso nome e da un'altra struttura, che questo
+     * pacchetto non converte. Vedi tabelleDiPrima().
+     */
+    private const PRIMA_VERSIONE_PUBBLICA = '2.0.0';
+
+    /**
      * I due permessi propri del componente e, per ciascuno, il permesso di Joomla da cui
      * prende la prima assegnazione: vede le firme chi oggi gestisce il componente, invia
      * gli avvisi chi oggi puo' pubblicare. Sono nati con la versione indicata sotto.
@@ -107,6 +114,17 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
             return false;
         }
 
+        // Lo schema delle tabelle e' scritto per MySQL e MariaDB. Su un altro database Joomla
+        // non trova un file SQL adatto e prosegue lo stesso: il componente risulterebbe
+        // installato, senza le sue tabelle.
+        $database = $this->databaseNonAdatto();
+
+        if ($database !== '') {
+            $app->enqueueMessage(Text::sprintf('PKG_CIRCOLARI_ERRORE_DATABASE', $database), 'error');
+
+            return false;
+        }
+
         // Una versione piu' vecchia sopra una piu' nuova non si installa: il codice vecchio
         // non conosce le tabelle come le ha lasciate quello nuovo, e Joomla da solo non lo
         // impedisce.
@@ -115,6 +133,15 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
 
         if ($installata !== '' && $nuova !== '' && version_compare($nuova, $installata, '<')) {
             $app->enqueueMessage(Text::sprintf('PKG_CIRCOLARI_ERRORE_VERSIONE_PRECEDENTE', $nuova, $installata), 'error');
+
+            return false;
+        }
+
+        // Le tabelle di prima della versione pubblica non si convertono da sole, e Joomla
+        // non se ne accorge: metterebbe il codice nuovo sopra le tabelle vecchie, e la
+        // disinstallazione, dopo, le cancellerebbe con i loro dati. Ci si ferma qui.
+        if ($this->tabelleDiPrima()) {
+            $app->enqueueMessage(Text::sprintf('PKG_CIRCOLARI_ERRORE_TABELLE_PRECEDENTI', self::PRIMA_VERSIONE_PUBBLICA), 'error');
 
             return false;
         }
@@ -220,6 +247,54 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
         $cache = json_decode((string) $db->setQuery($query)->loadResult(), true);
 
         return \is_array($cache) ? (string) ($cache['version'] ?? '') : '';
+    }
+
+    /**
+     * Il tipo del database del sito, se il pacchetto non ha lo schema per quel tipo; una
+     * stringa vuota se va bene.
+     *
+     * Joomla chiama «mysql» sia MySQL sia MariaDB, con qualunque driver: e' lo stesso nome
+     * con cui sceglie i file SQL scritti nel manifest del componente. Se il tipo non si
+     * riesce a leggere si prosegue, come in tabelleDiPrima().
+     */
+    private function databaseNonAdatto(): string
+    {
+        try {
+            $tipo = (string) $this->getDatabase()->getServerType();
+        } catch (\Throwable $errore) {
+            return '';
+        }
+
+        return $tipo === '' || $tipo === 'mysql' ? '' : $tipo;
+    }
+
+    /**
+     * Sul sito ci sono le tabelle di una versione precedente alla prima pubblica?
+     *
+     * Hanno gli stessi nomi di quelle di oggi e un'altra struttura. L'installazione crea le
+     * tabelle solo se mancano, quindi le lascerebbe come sono, sotto un codice che non le sa
+     * leggere. Si riconoscono dalla tabella delle circolari: quella di oggi ha la colonna
+     * della categoria di Joomla (catid), quella di prima no.
+     *
+     * Se la struttura non si riesce a leggere si prosegue: e' un controllo in piu', non il
+     * motivo per fermare un'installazione su un database che risponde in modo insolito.
+     */
+    private function tabelleDiPrima(): bool
+    {
+        try {
+            $db   = $this->getDatabase();
+            $nome = $db->getPrefix() . 'circolari';
+
+            foreach ($db->getTableList() as $tabella) {
+                if (strcasecmp((string) $tabella, $nome) === 0) {
+                    return !\array_key_exists('catid', $db->getTableColumns((string) $tabella));
+                }
+            }
+        } catch (\Throwable $errore) {
+            return false;
+        }
+
+        return false;
     }
 
     /**

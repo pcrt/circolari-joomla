@@ -1,0 +1,75 @@
+# Analisi statica di Circolari Online con PHPStan.
+#
+# Il controllo di sintassi (php -l) non vede una variabile rimasta senza valore, una classe
+# o un metodo che non esistono, un argomento di troppo: questa analisi si'. Legge il codice
+# del pacchetto insieme a quello di Joomla, senza avviare ne' l'uno ne' l'altro.
+#
+# USO:  JOOMLA=/percorso/di/un/joomla php phpstan.phar analyse --memory-limit=2G
+#       oppure, con Docker:  PHPSTAN=/percorso/phpstan.phar bash bin/dev-analisi.sh entrambi
+#       La CI lo fa due volte, con il codice di Joomla 5.4 e con quello di Joomla 6
+#       (.github/workflows/ci.yml): un metodo che esiste in una versione sola salta fuori qui.
+#
+# JOOMLA e' la cartella di un Joomla scompattato. Serve solo per conoscerne le classi.
+#
+# IL LIVELLO
+# Il 2: variabili, classi, funzioni, metodi e proprieta' che non esistono, numero degli
+# argomenti, commenti @param e @return che non corrispondono al codice. Dal 3 in su PHPStan
+# confronta i tipi dichiarati nei commenti di Joomla, che spesso dicono meno (o altro) di
+# cio' che il codice restituisce: provato fino al 5, aggiungeva una dozzina di rilievi e
+# nessun difetto.
+parameters:
+	level: 2
+	paths:
+		- src
+	bootstrapFiles:
+		- bin/phpstan-avvio.php
+	scanDirectories:
+		- %env.JOOMLA%/libraries/src
+		- %env.JOOMLA%/libraries/vendor
+		- %env.JOOMLA%/administrator/components
+		- %env.JOOMLA%/components
+	# Se JOOMLA e' un sito di prova con il pacchetto installato, le sue copie delle nostre
+	# classi non si leggono: fa testo il sorgente. Il punto interrogativo dice a PHPStan che
+	# quelle cartelle possono anche non esserci.
+	excludePaths:
+		analyseAndScan:
+			- %env.JOOMLA%/administrator/components/com_circolari (?)
+			- %env.JOOMLA%/components/com_circolari (?)
+	# La versione di Joomla si conosce solo sul sito: senza questa riga PHPStan prenderebbe
+	# per buona quella scritta in bin/phpstan-avvio.php e direbbe che il controllo sulla
+	# versione minima da' sempre lo stesso esito.
+	dynamicConstantNames:
+		- JVERSION
+	# Un rilievo che non si presenta piu' non deve far fallire l'analisi: gli stessi
+	# rilievi cambiano fra Joomla 5.4 e Joomla 6.
+	reportUnmatchedIgnoredErrors: false
+	ignoreErrors:
+		# Le pagine (tmpl/) vengono incluse dentro la loro vista: li' $this legge anche le
+		# proprieta' e i metodi protetti. PHPStan le legge come file a se' e non lo sa.
+		-
+			identifiers:
+				- property.protected
+				- method.protected
+			path: src/*/tmpl/*
+
+		# I CASI IN CUI JOOMLA DICHIARA MENO DI QUELLO CHE RESTITUISCE
+		# Factory::getApplication() dichiara un'interfaccia; l'oggetto vero (il sito,
+		# l'amministrazione) ha anche menu, percorso, parametri, intestazioni HTTP.
+		- '#^Call to an undefined method Joomla\\CMS\\Application\\CMSApplicationInterface::#'
+		# getDocument() dichiara il documento generico; nelle pagine e' quello HTML, con la
+		# barra degli strumenti.
+		- '#^Call to an undefined method Joomla\\CMS\\Document\\Document::getToolbar\(\)#'
+		# getModel() e createModel() dichiarano il modello di base (o falso); quello vero
+		# e' il modello del componente, con i suoi metodi.
+		- '#^Call to an undefined method Joomla\\CMS\\MVC\\Model\\BaseDatabaseModel::#'
+		- '#^Cannot call method [a-zA-Z]+\(\) on bool\|Joomla\\CMS\\MVC\\Model\\BaseDatabaseModel\.$#'
+		# bootComponent() dichiara l'interfaccia di un componente qualunque; quelli veri
+		# hanno la fabbrica dei modelli e le categorie.
+		- '#^Call to an undefined method Joomla\\CMS\\Extension\\ComponentInterface::#'
+		# In Joomla 5.4 l'interfaccia del database non dichiara ancora createQuery(), che
+		# pero' c'e' in ogni driver dalla 5.0. In Joomla 6 la dichiara.
+		- '#^Call to an undefined method Joomla\\Database\\DatabaseInterface::createQuery\(\)#'
+		# Le voci dell'indice di ricerca e i campi dei moduli espongono le loro proprieta'
+		# con i metodi magici di PHP (__get e __set).
+		- '#^Access to an undefined property Joomla\\Component\\Finder\\Administrator\\Indexer\\Result::#'
+		- '#^Access to protected property Joomla\\CMS\\Form\\FormField::#'

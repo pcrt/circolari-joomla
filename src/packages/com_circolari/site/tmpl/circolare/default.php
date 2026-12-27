@@ -76,7 +76,7 @@ $this->getDocument()->getWebAssetManager()->useStyle('com_circolari.sito');
                 <?php elseif ($this->ospite) : ?>
                     <p class="mb-0">
                         <?php echo Text::_('COM_CIRCOLARI_FIRMA_ACCEDI_TESTO'); ?>
-                        <a href="<?php echo Route::_('index.php?option=com_users&view=login&return=' . base64_encode(Uri::getInstance()->toString())); ?>">
+                        <a href="<?php echo $this->escape(RouteHelper::accesso(Uri::getInstance()->toString())); ?>">
                             <?php echo Text::_('COM_CIRCOLARI_FIRMA_ACCEDI_LINK'); ?>
                         </a>
                     </p>
@@ -175,7 +175,9 @@ $this->getDocument()->getWebAssetManager()->useStyle('com_circolari.sito');
                     <span class="badge text-bg-secondary"><?php echo count($this->firme); ?></span>
                 </h2>
                 <?php if ($this->firme) : ?>
-                    <a class="btn btn-outline-secondary btn-sm" href="<?php echo Route::_('index.php?option=com_circolari&task=circolare.esportaFirme&id=' . $id . '&' . Session::getFormToken() . '=1'); ?>">
+                    <?php // Pulsante pieno: quello con il solo bordo, sul fondo grigio dell'intestazione,
+                    // con Cassiopeia non arriva al contrasto di 4,5 a 1. ?>
+                    <a class="btn btn-secondary btn-sm" href="<?php echo Route::_('index.php?option=com_circolari&task=circolare.esportaFirme&id=' . $id . '&' . Session::getFormToken() . '=1'); ?>">
                         <?php echo Text::_('COM_CIRCOLARI_FIRME_SCARICA'); ?>
                     </a>
                 <?php endif; ?>

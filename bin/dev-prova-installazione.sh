@@ -14,6 +14,9 @@
 #      toglie l'attivita' pianificata, come potrebbe fare un amministratore, installa ancora
 #      e controlla che l'aggiornamento non li abbia rimessi;
 #   3. lo disinstalla e controlla che non resti nulla, tranne i file caricati dagli utenti;
+#   3b. mette sul sito la tabella delle circolari com'era prima della versione pubblica
+#      (stesso nome, altra struttura), prova a installare e controlla che il pacchetto si
+#      rifiuti senza toccare niente; poi toglie quella tabella;
 #   4. lo installa di nuovo, da zero, e controlla che i due permessi propri del componente
 #      (vedere le firme, inviare gli avvisi) siano assegnati ai gruppi giusti;
 #   5. cambia quei permessi come farebbe un amministratore, installa ancora (aggiornamento)
@@ -247,8 +250,22 @@ controlli_sui_permessi_iniziali() {
 	controlla "«Inviare gli avvisi» è assegnato a chi può pubblicare" '{"6":1,"5":1}' "$(regola_del_permesso circolari.avvisi)"
 }
 
+# Quanti file e cartelle del pacchetto ci sono sul sito. Li elenca, se ce ne sono.
+file_del_pacchetto_sul_sito() {
+	local voce trovati=0
+
+	for voce in "${CARTELLE_DA_NON_TROVARE[@]}"; do
+		if [ -e "$CARTELLA/$voce" ]; then
+			echo "    ✗ c'è sul sito: $voce" >&2
+			trovati=$((trovati + 1))
+		fi
+	done
+
+	echo "$trovati"
+}
+
 controlli_dopo_disinstallazione() {
-	local voce rimasti=0
+	local rimasti=0
 
 	controlla "nessuna estensione registrata" "0" "$(quante_estensioni)"
 	controlla "nessuna tabella" "0" "$(quante_tabelle)"
@@ -261,7 +278,6 @@ controlli_dopo_disinstallazione() {
 	# disinstalla (tornano a funzionare se lo si reinstalla). Si contano, non si pretendono.
 	rimasti="$(sql "SELECT COUNT(*) FROM ${PREFISSO}menu WHERE client_id = 0 AND link LIKE '%option=com_circolari%'")"
 	echo "      voci di menu del sito che puntano alle circolari: ${rimasti:-0} (restano, come per ogni componente)"
-	rimasti=0
 	controlla "nessun permesso rimasto" "0" \
 		"$(sql "SELECT COUNT(*) FROM ${PREFISSO}assets WHERE name = 'com_circolari' OR name LIKE 'com_circolari.%'")"
 	controlla "nessuna copia del modulo" "0" \
@@ -277,14 +293,7 @@ controlli_dopo_disinstallazione() {
 	controlla "nessuna versione dello schema rimasta" "0" \
 		"$(sql "SELECT COUNT(*) FROM ${PREFISSO}schemas AS s LEFT JOIN ${PREFISSO}extensions AS e ON e.extension_id = s.extension_id WHERE e.extension_id IS NULL")"
 
-	for voce in "${CARTELLE_DA_NON_TROVARE[@]}"; do
-		if [ -e "$CARTELLA/$voce" ]; then
-			echo "    ✗ è rimasto sul sito: $voce"
-			rimasti=$((rimasti + 1))
-		fi
-	done
-
-	controlla "nessun file del pacchetto rimasto" "0" "$rimasti"
+	controlla "nessun file del pacchetto rimasto" "0" "$(file_del_pacchetto_sul_sito)"
 
 	# I file caricati sono documenti di chi usa il sito: la disinstallazione li lascia.
 	if [ -d "$CARTELLA/images/circolari" ]; then
@@ -368,6 +377,26 @@ for sigla in "${ELENCO[@]}"; do
 		SBAGLIATI=$((SBAGLIATI + 1))
 		continue
 	fi
+
+	echo "  3b. installazione su un sito con le tabelle di prima della versione pubblica"
+	# La tabella delle circolari com'era prima: stesso nome, senza la colonna della categoria
+	# di Joomla. Con una riga dentro, che deve restare dov'e'.
+	sql "CREATE TABLE ${PREFISSO}circolari (id int unsigned NOT NULL AUTO_INCREMENT, categoria_id int unsigned NOT NULL DEFAULT 0, title varchar(255) NOT NULL DEFAULT '', PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+	sql "INSERT INTO ${PREFISSO}circolari (categoria_id, title) VALUES (1, 'Una circolare di prima')"
+
+	if installa; then
+		esito_con_le_tabelle_di_prima="installato"
+	else
+		esito_con_le_tabelle_di_prima="rifiutato"
+	fi
+
+	controlla "il pacchetto si rifiuta di installarsi" "rifiutato" "$esito_con_le_tabelle_di_prima"
+	controlla "nessuna estensione registrata" "0" "$(quante_estensioni)"
+	controlla "la tabella di prima è rimasta com'era, con la sua riga" "1 1 0" \
+		"$(sql "SELECT CONCAT((SELECT COUNT(*) FROM ${PREFISSO}circolari), ' ', (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = '${PREFISSO}circolari' AND column_name = 'categoria_id'), ' ', (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = '${PREFISSO}circolari' AND column_name = 'catid'))")"
+	controlla "non è nata nessun'altra tabella" "1" "$(quante_tabelle)"
+	controlla "nessun file del pacchetto sul sito" "0" "$(file_del_pacchetto_sul_sito)"
+	sql "DROP TABLE ${PREFISSO}circolari"
 
 	echo "  4. nuova installazione, da zero"
 	installa || { echo "    ✗ la nuova installazione è fallita"; SBAGLIATI=$((SBAGLIATI + 1)); continue; }

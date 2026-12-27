@@ -47,6 +47,8 @@
 			preview="true"
 		/>
 
+		<!-- Il layout e' quello a righe: in tabella, su uno schermo da portatile, del percorso
+		     del file si leggono quattro lettere e gli allegati non si distinguono. -->
 		<field
 			name="attachments"
 			type="subform"
@@ -54,7 +56,7 @@
 			description="COM_CIRCOLARI_FIELD_ALLEGATI_DESC"
 			formsource="administrator/components/com_circolari/forms/attachments.xml"
 			multiple="true"
-			layout="joomla.form.field.subform.repeatable-table"
+			layout="joomla.form.field.subform.repeatable"
 		/>
 	</fieldset>
 
