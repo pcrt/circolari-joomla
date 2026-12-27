@@ -14,6 +14,7 @@ use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Layout\LayoutHelper;
 use Joomla\CMS\Router\Route;
+use Pcrt\Component\Circolari\Administrator\Helper\AvvisiHelper;
 
 /** @var \Pcrt\Component\Circolari\Administrator\View\Circolare\HtmlView $this */
 
@@ -55,6 +56,37 @@ $wa->useScript('keepalive')
                         <?php echo $this->form->renderFieldset('firma'); ?>
                     </div>
                 </fieldset>
+                <?php if ($this->avviso) : ?>
+                    <?php
+                    $statoAvviso  = AvvisiHelper::stato($this->avviso);
+                    $erroreAvviso = AvvisiHelper::motivo((string) $this->avviso->ultimo_errore);
+                    ?>
+                    <div class="alert alert-<?php echo $statoAvviso === AvvisiHelper::CON_ERRORI ? 'warning' : 'info'; ?> com-circolari-ultimo-avviso">
+                        <p class="mb-1">
+                            <strong><?php echo Text::_('COM_CIRCOLARI_AVVISO_ULTIMO_TITOLO'); ?></strong>
+                            <span class="badge <?php echo AvvisiHelper::colore($statoAvviso); ?>"><?php echo AvvisiHelper::nome($statoAvviso); ?></span>
+                        </p>
+                        <p class="mb-1">
+                            <?php echo Text::sprintf(
+                                'COM_CIRCOLARI_AVVISO_ULTIMO_CONTI',
+                                HTMLHelper::_('date', $this->avviso->richiesto, Text::_('DATE_FORMAT_LC5')),
+                                (int) $this->avviso->destinatari,
+                                (int) $this->avviso->inviati,
+                                (int) $this->avviso->in_attesa,
+                                (int) $this->avviso->falliti,
+                                (int) $this->avviso->annullati
+                            ); ?>
+                        </p>
+                        <?php if ($erroreAvviso !== '' && ((int) $this->avviso->in_attesa > 0 || (int) $this->avviso->falliti > 0)) : ?>
+                            <p class="mb-1"><?php echo Text::sprintf('COM_CIRCOLARI_AVVISI_ULTIMO_ERRORE', $this->escape($erroreAvviso)); ?></p>
+                        <?php endif; ?>
+                        <p class="mb-0">
+                            <a href="<?php echo Route::_('index.php?option=com_circolari&view=avvisi&filter[circolare_id]=' . (int) $this->item->id . '&filter[stato]=&filter[search]='); ?>">
+                                <?php echo Text::_('COM_CIRCOLARI_AVVISO_ULTIMO_VEDI'); ?>
+                            </a>
+                        </p>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
         <?php echo HTMLHelper::_('uitab.endTab'); ?>

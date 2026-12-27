@@ -15,6 +15,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Session\Session;
 use Joomla\CMS\Uri\Uri;
+use Pcrt\Component\Circolari\Administrator\Helper\AvvisiHelper;
 use Pcrt\Component\Circolari\Site\Helper\FileHelper;
 use Pcrt\Component\Circolari\Site\Helper\RouteHelper;
 
@@ -119,6 +120,50 @@ $this->getDocument()->getWebAssetManager()->useStyle('com_circolari.sito');
                     </li>
                 <?php endforeach; ?>
             </ul>
+        </section>
+    <?php endif; ?>
+
+    <?php if ($this->avviso) : ?>
+        <?php
+        $avviso       = $this->avviso;
+        $statoAvviso  = AvvisiHelper::stato($avviso);
+        $erroreAvviso = AvvisiHelper::motivo((string) $avviso->ultimo_errore);
+        $notaAvviso   = AvvisiHelper::motivo((string) $avviso->nota);
+        ?>
+        <section class="com-circolari-avviso card mt-4" aria-labelledby="com-circolari-avviso-titolo">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="h5 mb-0" id="com-circolari-avviso-titolo"><?php echo Text::_('COM_CIRCOLARI_AVVISO_ULTIMO_TITOLO'); ?></h2>
+                <span class="badge <?php echo AvvisiHelper::colore($statoAvviso); ?>"><?php echo AvvisiHelper::nome($statoAvviso); ?></span>
+            </div>
+            <div class="card-body">
+                <p>
+                    <?php echo Text::sprintf(
+                        'COM_CIRCOLARI_AVVISO_ULTIMO_CONTI',
+                        HTMLHelper::_('date', $avviso->richiesto, Text::_('DATE_FORMAT_LC2')),
+                        (int) $avviso->destinatari,
+                        (int) $avviso->inviati,
+                        (int) $avviso->in_attesa,
+                        (int) $avviso->falliti,
+                        (int) $avviso->annullati
+                    ); ?>
+                </p>
+                <?php if ((int) $avviso->in_attesa > 0) : ?>
+                    <p><?php echo Text::_('COM_CIRCOLARI_AVVISO_IN_CORSO_TESTO'); ?></p>
+                <?php endif; ?>
+                <?php if ($erroreAvviso !== '' && ((int) $avviso->in_attesa > 0 || (int) $avviso->falliti > 0)) : ?>
+                    <p><?php echo Text::sprintf('COM_CIRCOLARI_AVVISI_ULTIMO_ERRORE', $this->escape($erroreAvviso)); ?></p>
+                <?php endif; ?>
+                <?php if ($notaAvviso !== '' && (int) $avviso->annullati > 0) : ?>
+                    <p><?php echo Text::sprintf('COM_CIRCOLARI_AVVISI_MOTIVO_ANNULLATI', $this->escape($notaAvviso)); ?></p>
+                <?php endif; ?>
+                <?php if ((int) $avviso->falliti > 0) : ?>
+                    <form action="<?php echo Route::_('index.php?option=com_circolari&task=circolare.riprovaAvvisi'); ?>" method="post" class="com-circolari-avviso__modulo">
+                        <button type="submit" class="btn btn-secondary btn-sm"><?php echo Text::_('COM_CIRCOLARI_AVVISI_RIPROVA'); ?></button>
+                        <input type="hidden" name="id" value="<?php echo $id; ?>">
+                        <?php echo HTMLHelper::_('form.token'); ?>
+                    </form>
+                <?php endif; ?>
+            </div>
         </section>
     <?php endif; ?>
 

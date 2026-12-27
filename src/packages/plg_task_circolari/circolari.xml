@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="plugin" group="task" method="upgrade">
+	<name>plg_task_circolari</name>
+	<author>Eddy Prosperi</author>
+	<creationDate>2026-12</creationDate>
+	<copyright>2025 Eddy Prosperi</copyright>
+	<license>GNU General Public License version 2 or later (GPL-2.0-or-later); see LICENSE.txt</license>
+	<authorEmail>eddy.prosperi@protocollicreativi.it</authorEmail>
+	<authorUrl>https://github.com/pcrt/circolari-joomla</authorUrl>
+	<version>2.0.0</version>
+	<description>PLG_TASK_CIRCOLARI_XML_DESCRIPTION</description>
+	<namespace path="src">Pcrt\Plugin\Task\Circolari</namespace>
+
+	<files>
+		<folder plugin="circolari">services</folder>
+		<folder>language</folder>
+		<folder>src</folder>
+	</files>
+</extension>

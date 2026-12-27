@@ -16,6 +16,8 @@ use Joomla\CMS\Installer\InstallerScriptInterface;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Table\Asset;
 use Joomla\CMS\Table\Category;
+use Joomla\CMS\User\CurrentUserInterface;
+use Joomla\CMS\User\User;
 use Joomla\CMS\User\UserFactoryInterface;
 use Joomla\Component\Finder\Administrator\Indexer\Indexer;
 use Joomla\Component\Finder\Administrator\Indexer\Taxonomy;
@@ -26,9 +28,10 @@ use Joomla\Filesystem\Folder;
 /**
  * Lo script di installazione del pacchetto.
  *
- * Gira una volta sola per tutto il pacchetto, prima e dopo i tre pezzi (componente, modulo,
- * plugin): per questo i controlli sulle versioni stanno qui e non in ciascun pezzo. Se il
- * server non va bene, Joomla si ferma prima di aver copiato un solo file.
+ * Gira una volta sola per tutto il pacchetto, prima e dopo i quattro pezzi (componente,
+ * modulo, plugin di ricerca, plugin delle attivita' pianificate): per questo i controlli
+ * sulle versioni stanno qui e non in ciascun pezzo. Se il server non va bene, Joomla si
+ * ferma prima di aver copiato un solo file.
  *
  * Il file restituisce un oggetto e non dichiara una classe con un nome fisso: e' la forma
  * che Joomla chiede da quando gli script con la classe sono deprecati.
@@ -55,10 +58,26 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
     private const VERSIONE_DEI_PERMESSI = '2.0.0';
 
     /**
+     * L'attivita' pianificata che spedisce gli avvisi via email: il suo tipo (lo definisce
+     * il plugin delle attivita', lo cerca il componente) e ogni quanti minuti parte quando
+     * la crea l'installazione. Con i 50 messaggi per volta delle Opzioni sono fino a 600
+     * messaggi all'ora: chi vuole un altro ritmo cambia l'intervallo nell'attivita'.
+     */
+    private const ATTIVITA_AVVISI      = 'circolari.avvisi';
+    private const MINUTI_FRA_GLI_INVII = 5;
+
+    /**
      * Il plugin di ricerca c'era gia' prima di questa installazione?
      * Serve a postflight(): un plugin nuovo si accende, uno che c'era si lascia com'e'.
      */
     private bool $pluginPresentePrima = false;
+
+    /**
+     * Il plugin delle attivita' pianificate c'era gia' prima di questa installazione?
+     * Serve a postflight(): se e' nuovo si accende e si crea la sua attivita'; se c'era,
+     * plugin e attivita' restano come li ha lasciati l'amministratore.
+     */
+    private bool $attivitaPresentePrima = false;
 
     /**
      * La versione del componente che c'era prima di questa installazione; vuota se non c'era.
@@ -100,8 +119,9 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
             return false;
         }
 
-        $this->pluginPresentePrima = $this->idEstensione('plugin', 'circolari', 'finder') > 0;
-        $this->componentePrima     = $this->versioneDi('component', 'com_circolari');
+        $this->pluginPresentePrima   = $this->idEstensione('plugin', 'circolari', 'finder') > 0;
+        $this->attivitaPresentePrima = $this->idEstensione('plugin', 'circolari', 'task') > 0;
+        $this->componentePrima       = $this->versioneDi('component', 'com_circolari');
 
         return true;
     }
@@ -120,8 +140,9 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
     {
         // Le tabelle le toglie il componente, le categorie le toglie Joomla. I file caricati
         // (allegati e copertine in images/) restano: sono documenti di chi usa il sito.
-        // Questo passaggio viene prima che i tre pezzi siano tolti: il plugin c'e' ancora.
+        // Questo passaggio viene prima che i quattro pezzi siano tolti: i plugin ci sono ancora.
         $this->togliDallaRicerca();
+        $this->togliAttivita();
 
         return true;
     }
@@ -138,7 +159,16 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
         // che la ricerca del sito non trova, senza che nessuno capisca perche'. Si accende
         // solo se e' NUOVO: se c'era gia', spento o acceso, l'ha deciso l'amministratore.
         if (!$this->pluginPresentePrima) {
-            $this->accendiPlugin();
+            $this->accendiPlugin('finder');
+        }
+
+        // Lo stesso per il plugin delle attivita' pianificate: spento vuol dire avvisi che
+        // restano in coda. Insieme al plugin nasce l'attivita' che lo usa, perche' un tipo di
+        // attivita' che nessuno ha pianificato non parte mai. Anche qui solo se e' nuovo: chi
+        // ha spento il plugin o tolto l'attivita' non se li ritrova a ogni aggiornamento.
+        if (!$this->attivitaPresentePrima) {
+            $this->accendiPlugin('task');
+            $this->creaAttivita();
         }
 
         $this->creaCategoriaIniziale();
@@ -298,9 +328,14 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
         return (int) $db->setQuery($query)->loadResult();
     }
 
-    private function accendiPlugin(): void
+    /**
+     * Accende uno dei due plugin del pacchetto.
+     *
+     * @param   string  $cartella  Il gruppo del plugin: finder (ricerca) oppure task (attivita')
+     */
+    private function accendiPlugin(string $cartella): void
     {
-        $id = $this->idEstensione('plugin', 'circolari', 'finder');
+        $id = $this->idEstensione('plugin', 'circolari', $cartella);
 
         if ($id === 0) {
             return;
@@ -313,6 +348,123 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
             ->where($db->quoteName('extension_id') . ' = ' . $id);
 
         $db->setQuery($query)->execute();
+    }
+
+    /**
+     * L'utente che sta installando: chi lavora nel pannello, oppure l'ospite quando si
+     * installa dalla riga di comando, dove non c'e' nessuno collegato.
+     *
+     * Serve agli oggetti di Joomla creati qui (una tabella, un modello), che fuori da un
+     * controller non ricevono l'utente da nessuno. Senza, oggi se lo cercano da soli con un
+     * avviso di deprecazione, e da Joomla 7 non lo faranno piu'.
+     */
+    private function utenteCheInstalla(): User
+    {
+        return Factory::getApplication()->getIdentity()
+            ?? Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById(0);
+    }
+
+    /**
+     * Crea l'attivita' pianificata che spedisce gli avvisi via email, se non ce n'e' gia' una.
+     *
+     * Passa dal modello delle Attivita' pianificate, come fa Joomla quando ne crea una
+     * durante i suoi aggiornamenti: cosi' regole di esecuzione e prossima partenza le calcola
+     * chi le conosce. Se non riesce non e' un errore dell'installazione: si dice come crearla
+     * a mano, e intanto la pagina degli avvisi del componente avverte che la coda e' ferma.
+     */
+    private function creaAttivita(): void
+    {
+        try {
+            if ($this->idAttivita()) {
+                return;
+            }
+
+            $modello = Factory::getApplication()->bootComponent('com_scheduler')->getMVCFactory()
+                ->createModel('Task', 'Administrator', ['ignore_request' => true]);
+
+            // Il modello scrive chi ha creato l'attivita', e fuori da un controller l'utente
+            // non glielo passa nessuno: glielo si passa qui.
+            if ($modello instanceof CurrentUserInterface) {
+                $modello->setCurrentUser($this->utenteCheInstalla());
+            }
+
+            $creata = $modello->save(
+                [
+                    'title'           => Text::_('PKG_CIRCOLARI_ATTIVITA_TITOLO'),
+                    'type'            => self::ATTIVITA_AVVISI,
+                    'execution_rules' => [
+                        'rule-type'        => 'interval-minutes',
+                        'interval-minutes' => self::MINUTI_FRA_GLI_INVII,
+                        'exec-day'         => gmdate('d'),
+                        'exec-time'        => gmdate('H:i'),
+                    ],
+                    'state'  => 1,
+                    // Le stesse scelte che il modulo delle Attivita' propone per una nuova.
+                    'params' => [
+                        'individual_log' => false,
+                        'log_file'       => '',
+                        'notifications'  => [
+                            'success_mail'       => '0',
+                            'failure_mail'       => '1',
+                            'fatal_failure_mail' => '1',
+                            'orphan_mail'        => '1',
+                        ],
+                    ],
+                ]
+            );
+
+            if (!$creata || !$this->idAttivita()) {
+                throw new \RuntimeException((string) $modello->getError());
+            }
+        } catch (\Throwable $errore) {
+            Factory::getApplication()->enqueueMessage(Text::sprintf('PKG_CIRCOLARI_AVVISO_ATTIVITA', self::MINUTI_FRA_GLI_INVII), 'warning');
+        }
+    }
+
+    /**
+     * Toglie le attivita' pianificate che spediscono gli avvisi.
+     *
+     * Tolto il plugin resterebbero attivita' di un tipo che non esiste piu': Joomla le
+     * segnalerebbe come orfane, per posta, agli amministratori.
+     */
+    private function togliAttivita(): void
+    {
+        try {
+            $fabbrica = Factory::getApplication()->bootComponent('com_scheduler')->getMVCFactory();
+
+            foreach ($this->idAttivita() as $id) {
+                // Dalla tabella delle Attivita', non con una cancellazione diretta: insieme
+                // alla riga se ne va anche la sua voce fra i permessi.
+                $tabella = $fabbrica->createTable('Task', 'Administrator');
+
+                if ($tabella instanceof CurrentUserInterface) {
+                    $tabella->setCurrentUser($this->utenteCheInstalla());
+                }
+
+                if ($tabella->load($id)) {
+                    $tabella->delete($id);
+                }
+            }
+        } catch (\Throwable $errore) {
+            // Un'attivita' rimasta si toglie in un attimo da Sistema, Attivita' pianificate:
+            // non e' un motivo per fermare la disinstallazione.
+        }
+    }
+
+    /**
+     * I numeri delle attivita' pianificate che spediscono gli avvisi, in qualunque stato.
+     *
+     * @return  int[]
+     */
+    private function idAttivita(): array
+    {
+        $db    = $this->getDatabase();
+        $query = $db->createQuery()
+            ->select($db->quoteName('id'))
+            ->from($db->quoteName('#__scheduler_tasks'))
+            ->where($db->quoteName('type') . ' = ' . $db->quote(self::ATTIVITA_AVVISI));
+
+        return array_map('intval', $db->setQuery($query)->loadColumn() ?: []);
     }
 
     /**
@@ -412,12 +564,7 @@ return new class () implements InstallerScriptInterface, DatabaseAwareInterface 
 
             // Chi installa dal pannello e' l'autore della categoria. Dalla riga di comando non
             // c'e' un utente collegato: l'autore resta vuoto, e va bene cosi'.
-            $utente = $app->getIdentity();
-
-            if ($utente === null) {
-                $utente = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById(0);
-            }
-
+            $utente    = $this->utenteCheInstalla();
             $categoria = new Category($db);
             $categoria->setCurrentUser($utente);
 

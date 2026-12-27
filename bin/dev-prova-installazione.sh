@@ -5,16 +5,22 @@
 # USO:  bash bin/dev-prova-installazione.sh j5|j6|entrambi
 #
 # COSA FA, su ogni Joomla di prova:
-#   1. installa il pacchetto e controlla che ci sia tutto: le quattro estensioni, le tabelle,
-#      i file, la prima categoria, il plugin di ricerca acceso;
+#   0. se il pacchetto c'e' gia' lo toglie: la prova parte sempre da un sito pulito;
+#   1. installa il pacchetto e controlla che ci sia tutto: le cinque estensioni, le tabelle,
+#      i file, la prima categoria, i due plugin accesi, l'attivita' pianificata che spedisce
+#      gli avvisi via email;
 #   2. lo installa una seconda volta sopra se stesso, che e' la strada di un aggiornamento,
-#      e controlla che niente si sia raddoppiato;
+#      e controlla che niente si sia raddoppiato; poi spegne il plugin delle attivita' e
+#      toglie l'attivita' pianificata, come potrebbe fare un amministratore, installa ancora
+#      e controlla che l'aggiornamento non li abbia rimessi;
 #   3. lo disinstalla e controlla che non resti nulla, tranne i file caricati dagli utenti;
 #   4. lo installa di nuovo, da zero, e controlla che i due permessi propri del componente
 #      (vedere le firme, inviare gli avvisi) siano assegnati ai gruppi giusti;
 #   5. cambia quei permessi come farebbe un amministratore, installa ancora (aggiornamento)
 #      e controlla che l'aggiornamento li abbia lasciati come li ha trovati; poi li rimette
 #      com'erano, per lasciare l'ambiente pronto all'uso.
+#   6. controlla che in tutto il giro i comandi di installazione e disinstallazione non
+#      abbiano stampato avvisi o errori di PHP.
 #
 # I gruppi attesi al punto 4 sono quelli di un Joomla appena installato: gli ambienti di
 # prova nascono cosi' (bin/dev-crea-ambiente.sh).
@@ -72,6 +78,9 @@ FILE_ATTESI=(
 	"media/mod_circolari/css/mod_circolari.css"
 	"plugins/finder/circolari/services/provider.php"
 	"plugins/finder/circolari/language/it-IT/plg_finder_circolari.ini"
+	"plugins/task/circolari/services/provider.php"
+	"plugins/task/circolari/src/Extension/Circolari.php"
+	"plugins/task/circolari/language/it-IT/plg_task_circolari.ini"
 	"administrator/manifests/packages/pkg_circolari.xml"
 	# Le lingue di un pacchetto Joomla le mette nella cartella delle lingue del sito.
 	"language/en-GB/pkg_circolari.sys.ini"
@@ -86,6 +95,7 @@ CARTELLE_DA_NON_TROVARE=(
 	"modules/mod_circolari"
 	"media/mod_circolari"
 	"plugins/finder/circolari"
+	"plugins/task/circolari"
 	"administrator/manifests/packages/pkg_circolari.xml"
 	"administrator/manifests/packages/circolari"
 	"language/en-GB/pkg_circolari.sys.ini"
@@ -105,6 +115,20 @@ joomla() {
 	(cd "$CARTELLA" && ddev exec php cli/joomla.php "$@")
 }
 
+# Lancia un comando di Joomla senza mostrarne l'uscita, e conta le righe in cui PHP ha
+# stampato un avviso o un errore: un'installazione puo' finire bene e averne stampato uno,
+# che dal pannello finirebbe in mezzo alla pagina.
+AVVISI_PHP=0
+
+joomla_zitto() {
+	local uscita esito=0
+
+	uscita="$(joomla "$@" 2>&1)" || esito=$?
+	AVVISI_PHP=$((AVVISI_PHP + $(printf '%s\n' "$uscita" | grep -cE '(Warning|Deprecated|Notice|Fatal error|Parse error): ' || true)))
+
+	return "$esito"
+}
+
 # controlla "cosa" atteso trovato
 controlla() {
 	if [ "$2" = "$3" ]; then
@@ -116,7 +140,17 @@ controlla() {
 }
 
 quante_estensioni() {
-	sql "SELECT COUNT(*) FROM ${PREFISSO}extensions WHERE (type = 'package' AND element = 'pkg_circolari') OR (type = 'component' AND element = 'com_circolari') OR (type = 'module' AND element = 'mod_circolari') OR (type = 'plugin' AND folder = 'finder' AND element = 'circolari')"
+	sql "SELECT COUNT(*) FROM ${PREFISSO}extensions WHERE (type = 'package' AND element = 'pkg_circolari') OR (type = 'component' AND element = 'com_circolari') OR (type = 'module' AND element = 'mod_circolari') OR (type = 'plugin' AND folder IN ('finder', 'task') AND element = 'circolari')"
+}
+
+# Le attivita' pianificate che spediscono gli avvisi via email, in qualunque stato.
+quante_attivita() {
+	sql "SELECT COUNT(*) FROM ${PREFISSO}scheduler_tasks WHERE type = 'circolari.avvisi'"
+}
+
+# Le voci dei permessi di attivita' pianificate che non esistono piu'.
+permessi_di_attivita_tolte() {
+	sql "SELECT COUNT(*) FROM ${PREFISSO}assets AS a LEFT JOIN ${PREFISSO}scheduler_tasks AS t ON a.name = CONCAT('com_scheduler.task.', t.id) WHERE a.name LIKE 'com_scheduler.task.%' AND t.id IS NULL"
 }
 
 quante_categorie() {
@@ -146,7 +180,7 @@ installa() {
 
 	copia="$CARTELLA/tmp/$(basename "$PACCHETTO")"
 	cp "$PACCHETTO" "$copia"
-	joomla extension:install --path="tmp/$(basename "$PACCHETTO")" > /dev/null || esito=$?
+	joomla_zitto extension:install --path="tmp/$(basename "$PACCHETTO")" || esito=$?
 	rm -f "$copia"
 
 	return "$esito"
@@ -155,21 +189,21 @@ installa() {
 controlli_dopo_installazione() {
 	local id file mancanti=0
 
-	controlla "le quattro estensioni sono registrate" "4" "$(quante_estensioni)"
+	controlla "le cinque estensioni sono registrate" "5" "$(quante_estensioni)"
 
 	id="$(id_pacchetto)"
-	controlla "componente, modulo e plugin appartengono al pacchetto" "3" \
+	controlla "componente, modulo e i due plugin appartengono al pacchetto" "4" \
 		"$(sql "SELECT COUNT(*) FROM ${PREFISSO}extensions WHERE package_id = ${id:-0} AND element IN ('com_circolari', 'mod_circolari', 'circolari')")"
 	controlla "la versione registrata è $VERSIONE" "$VERSIONE" \
 		"$(sql "SELECT JSON_UNQUOTE(JSON_EXTRACT(manifest_cache, '\$.version')) FROM ${PREFISSO}extensions WHERE type = 'package' AND element = 'pkg_circolari'")"
 	controlla "il plugin di ricerca è acceso" "1" \
 		"$(sql "SELECT enabled FROM ${PREFISSO}extensions WHERE type = 'plugin' AND folder = 'finder' AND element = 'circolari'")"
-	controlla "le sei tabelle ci sono" "6" "$(quante_tabelle)"
+	controlla "le otto tabelle ci sono" "8" "$(quante_tabelle)"
 	controlla "la versione dello schema è $VERSIONE" "$VERSIONE" \
 		"$(sql "SELECT s.version_id FROM ${PREFISSO}schemas AS s INNER JOIN ${PREFISSO}extensions AS e ON e.extension_id = s.extension_id WHERE e.type = 'component' AND e.element = 'com_circolari'")"
 	controlla "le categorie sono quelle attese (una iniziale se non ce n'erano, nessuna in più se c'erano)" "$CATEGORIE_ATTESE" \
 		"$(quante_categorie)"
-	controlla "il menu dell'amministrazione ha le cinque voci" "5" \
+	controlla "il menu dell'amministrazione ha le sei voci" "6" \
 		"$(sql "SELECT COUNT(*) FROM ${PREFISSO}menu WHERE client_id = 1 AND menutype = 'main' AND (link LIKE '%option=com_circolari%' OR link LIKE '%extension=com_circolari%')")"
 	controlla "il server degli aggiornamenti è registrato una volta" "1" \
 		"$(sql "SELECT COUNT(*) FROM ${PREFISSO}update_sites WHERE location LIKE '%/updateserver/pkg_circolari.xml'")"
@@ -182,6 +216,26 @@ controlli_dopo_installazione() {
 	done
 
 	controlla "i file sono al loro posto (${#FILE_ATTESI[@]} controllati)" "0" "$mancanti"
+}
+
+# Il plugin delle attivita' e la sua attivita' pianificata, come li lascia un'installazione
+# da zero (e come devono restare dopo un aggiornamento che non li ha toccati).
+controlli_sull_invio_degli_avvisi() {
+	controlla "il plugin delle attività pianificate è acceso" "1" \
+		"$(sql "SELECT enabled FROM ${PREFISSO}extensions WHERE type = 'plugin' AND folder = 'task' AND element = 'circolari'")"
+	controlla "c'è una sola attività pianificata per gli avvisi" "1" "$(quante_attivita)"
+	controlla "l'attività è attiva, ogni 5 minuti, con la prossima partenza calcolata" "1" \
+		"$(sql "SELECT COUNT(*) FROM ${PREFISSO}scheduler_tasks WHERE type = 'circolari.avvisi' AND state = 1 AND JSON_UNQUOTE(JSON_EXTRACT(execution_rules, '\$.\"rule-type\"')) = 'interval-minutes' AND JSON_EXTRACT(execution_rules, '\$.\"interval-minutes\"') + 0 = 5 AND JSON_UNQUOTE(JSON_EXTRACT(cron_rules, '\$.exp')) = 'PT5M' AND next_execution IS NOT NULL AND title <> '' AND title NOT LIKE 'PKG\_%'")"
+	controlla "l'attività ha la sua voce fra i permessi" "1" \
+		"$(sql "SELECT COUNT(*) FROM ${PREFISSO}scheduler_tasks AS t INNER JOIN ${PREFISSO}assets AS a ON a.id = t.asset_id AND a.name = CONCAT('com_scheduler.task.', t.id) WHERE t.type = 'circolari.avvisi'")"
+	# L'attivita' si lancia davvero, a coda vuota: se il plugin non offrisse il suo tipo, o se
+	# il componente non si caricasse dalla riga di comando, non finirebbe con esito 0.
+	local attivita prima
+	attivita="$(sql "SELECT id FROM ${PREFISSO}scheduler_tasks WHERE type = 'circolari.avvisi' ORDER BY id LIMIT 1")"
+	prima="$(sql "SELECT times_executed FROM ${PREFISSO}scheduler_tasks WHERE id = ${attivita:-0}")"
+	joomla scheduler:run --id="${attivita:-0}" > /dev/null 2>&1 || true
+	controlla "l'attività, lanciata a mano, parte e finisce bene" "$(( ${prima:-0} + 1 )) 0 0" \
+		"$(sql "SELECT CONCAT(times_executed, ' ', last_exit_code, ' ', times_failed) FROM ${PREFISSO}scheduler_tasks WHERE id = ${attivita:-0}")"
 }
 
 # Dopo un'installazione da zero su un Joomla con i gruppi di partenza.
@@ -218,6 +272,8 @@ controlli_dopo_disinstallazione() {
 		"$(sql "SELECT COUNT(*) FROM ${PREFISSO}finder_links WHERE url LIKE '%option=com_circolari%'")"
 	controlla "nessun tipo di contenuto rimasto nella ricerca" "0" \
 		"$(sql "SELECT COUNT(*) FROM ${PREFISSO}finder_types WHERE title = 'Circolare'")"
+	controlla "nessuna attività pianificata per gli avvisi" "0" "$(quante_attivita)"
+	controlla "nessun permesso rimasto di attività pianificate tolte" "0" "$(permessi_di_attivita_tolte)"
 	controlla "nessuna versione dello schema rimasta" "0" \
 		"$(sql "SELECT COUNT(*) FROM ${PREFISSO}schemas AS s LEFT JOIN ${PREFISSO}extensions AS e ON e.extension_id = s.extension_id WHERE e.extension_id IS NULL")"
 
@@ -248,6 +304,7 @@ for sigla in "${ELENCO[@]}"; do
 
 	echo ""
 	echo "▸ $(basename "$CARTELLA")"
+	AVVISI_PHP=0
 
 	[ -f "$CARTELLA/configuration.php" ] || {
 		echo "ERRORE: in $CARTELLA non c'è un Joomla installato. Crealo con bash bin/dev-crea-ambiente.sh $sigla" >&2
@@ -270,16 +327,41 @@ for sigla in "${ELENCO[@]}"; do
 		fi
 	fi
 
+	# La prova parte da un sito senza il pacchetto: il passo 1 deve essere un'installazione
+	# vera, non un aggiornamento sopra quello che c'era (che potrebbe essere una versione di
+	# lavoro con uno schema diverso).
+	if [ -n "$(id_pacchetto)" ]; then
+		echo "  0. il pacchetto c'è già: lo tolgo, la prova parte da un sito pulito"
+		joomla_zitto extension:remove "$(id_pacchetto)" --no-interaction || {
+			echo "    ✗ non riesco a togliere il pacchetto già installato"
+			SBAGLIATI=$((SBAGLIATI + 1))
+			continue
+		}
+	fi
+
 	echo "  1. installazione"
 	installa || { echo "    ✗ l'installazione è fallita"; SBAGLIATI=$((SBAGLIATI + 1)); continue; }
 	controlli_dopo_installazione
+	controlli_sull_invio_degli_avvisi
 
 	echo "  2. seconda installazione sopra la prima (aggiornamento)"
 	installa || { echo "    ✗ la seconda installazione è fallita"; SBAGLIATI=$((SBAGLIATI + 1)); continue; }
 	controlli_dopo_installazione
+	controlli_sull_invio_degli_avvisi
+
+	echo "  2b. aggiornamento dopo che l'amministratore ha spento il plugin delle attività e tolto l'attività"
+	sql "UPDATE ${PREFISSO}extensions SET enabled = 0 WHERE type = 'plugin' AND folder = 'task' AND element = 'circolari'"
+	# L'attivita' si toglie insieme alla sua voce fra i permessi, come fa Joomla dal suo elenco.
+	sql "DELETE a FROM ${PREFISSO}assets AS a INNER JOIN ${PREFISSO}scheduler_tasks AS t ON a.id = t.asset_id WHERE t.type = 'circolari.avvisi'"
+	sql "DELETE FROM ${PREFISSO}scheduler_tasks WHERE type = 'circolari.avvisi'"
+	installa || { echo "    ✗ l'aggiornamento è fallito"; SBAGLIATI=$((SBAGLIATI + 1)); continue; }
+	controlli_dopo_installazione
+	controlla "il plugin spento a mano è rimasto spento" "0" \
+		"$(sql "SELECT enabled FROM ${PREFISSO}extensions WHERE type = 'plugin' AND folder = 'task' AND element = 'circolari'")"
+	controlla "l'attività tolta a mano non è stata ricreata" "0" "$(quante_attivita)"
 
 	echo "  3. disinstallazione"
-	if joomla extension:remove "$(id_pacchetto)" --no-interaction > /dev/null; then
+	if joomla_zitto extension:remove "$(id_pacchetto)" --no-interaction; then
 		controlli_dopo_disinstallazione
 	else
 		echo "    ✗ la disinstallazione è fallita"
@@ -290,6 +372,7 @@ for sigla in "${ELENCO[@]}"; do
 	echo "  4. nuova installazione, da zero"
 	installa || { echo "    ✗ la nuova installazione è fallita"; SBAGLIATI=$((SBAGLIATI + 1)); continue; }
 	controlli_dopo_installazione
+	controlli_sull_invio_degli_avvisi
 	controlli_sui_permessi_iniziali
 
 	echo "  5. aggiornamento dopo che l'amministratore ha cambiato i permessi"
@@ -302,6 +385,9 @@ for sigla in "${ELENCO[@]}"; do
 	controlla "il permesso tolto a mano non è stato riassegnato" 'NULL' "$(regola_del_permesso circolari.avvisi)"
 	sql "UPDATE ${PREFISSO}assets SET rules = '${regole_di_partenza}' WHERE name = 'com_circolari'"
 	controlli_sui_permessi_iniziali
+
+	echo "  6. in tutto il giro"
+	controlla "installazioni e disinstallazioni non hanno stampato avvisi o errori di PHP" "0" "$AVVISI_PHP"
 done
 
 echo ""

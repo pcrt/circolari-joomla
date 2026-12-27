@@ -4,7 +4,7 @@
 -- @copyright  2025 Eddy Prosperi
 -- @license    GNU General Public License versione 2 o successiva; vedi LICENSE.txt
 --
--- Sei tabelle. Le categorie NON hanno una tabella propria: sono quelle di Joomla
+-- Otto tabelle. Le categorie NON hanno una tabella propria: sono quelle di Joomla
 -- (#__categories con extension = 'com_circolari'), cosi' permessi, albero e schermate di
 -- gestione sono quelli che l'amministratore conosce gia'.
 --
@@ -116,4 +116,58 @@ CREATE TABLE IF NOT EXISTS `#__circolari_usergroups` (
   `usergroup_id` int unsigned NOT NULL,
   PRIMARY KEY (`circolare_id`, `usergroup_id`),
   KEY `idx_usergroup` (`usergroup_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Gli avvisi via email. Una riga per ogni volta che qualcuno chiede di avvisare i
+-- destinatari di una circolare: il messaggio (oggetto e testo, gia' con il titolo e
+-- l'indirizzo della circolare) e il resoconto di com'e' andata. Qui non ci sono dati dei
+-- destinatari: solo quanti erano, quanti messaggi sono partiti, quanti non sono riusciti e
+-- quanti sono stati annullati. Quelli ancora in attesa sono la differenza.
+--
+CREATE TABLE IF NOT EXISTS `#__circolari_avvisi` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `circolare_id` int unsigned NOT NULL,
+  `richiesto` datetime NOT NULL COMMENT 'Quando e stato chiesto',
+  `richiesto_da` int unsigned NOT NULL DEFAULT 0 COMMENT 'Chi lo ha chiesto: #__users.id',
+  `oggetto` text NOT NULL COMMENT 'Oggetto del messaggio',
+  `testo` text NOT NULL COMMENT 'Testo del messaggio; {NOME} si sostituisce al momento dell invio',
+  `destinatari` int unsigned NOT NULL DEFAULT 0,
+  `inviati` int unsigned NOT NULL DEFAULT 0,
+  `falliti` int unsigned NOT NULL DEFAULT 0 COMMENT 'Non riusciti dopo tutti i tentativi',
+  `annullati` int unsigned NOT NULL DEFAULT 0,
+  `concluso` datetime DEFAULT NULL COMMENT 'Quando non e rimasto nessun messaggio in attesa',
+  `ultimo_errore` varchar(255) NOT NULL DEFAULT '' COMMENT 'L ultimo errore del server di posta',
+  `nota` varchar(100) NOT NULL DEFAULT '' COMMENT 'Perche i messaggi sono stati annullati: una chiave di lingua',
+  PRIMARY KEY (`id`),
+  KEY `idx_circolare` (`circolare_id`, `id`),
+  KEY `idx_concluso` (`concluso`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
+
+--
+-- La coda degli avvisi: un destinatario per riga, finche' il suo messaggio non e' partito.
+-- Un messaggio partito toglie la riga e aumenta il conto dell'avviso, quindi qui restano
+-- solo i messaggi in attesa e quelli non riusciti. Di un utente si conserva il numero, non
+-- l'indirizzo: l'indirizzo si legge al momento dell'invio. L'indirizzo scritto qui e'
+-- soltanto quello di una lista di distribuzione, che viene dalle Opzioni.
+--
+-- Un destinatario sta in coda una volta sola per circolare: lo garantisce l'indice univoco.
+--
+CREATE TABLE IF NOT EXISTS `#__circolari_avvisi_coda` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `avviso_id` int unsigned NOT NULL,
+  `circolare_id` int unsigned NOT NULL,
+  `user_id` int unsigned NOT NULL DEFAULT 0 COMMENT 'Destinatario: #__users.id; 0 per una lista',
+  `indirizzo` varchar(255) NOT NULL DEFAULT '' COMMENT 'Indirizzo di una lista di distribuzione; vuoto per un utente',
+  `stato` tinyint unsigned NOT NULL DEFAULT 0 COMMENT '0 in attesa, 1 non riuscito',
+  `tentativi` tinyint unsigned NOT NULL DEFAULT 0,
+  `non_prima` datetime DEFAULT NULL COMMENT 'Il prossimo tentativo non parte prima di questo momento',
+  `preso` datetime DEFAULT NULL COMMENT 'Quando una esecuzione ha preso in carico la riga',
+  `lotto` char(32) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'L esecuzione che ha preso in carico la riga',
+  `errore` varchar(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `idx_destinatario` (`circolare_id`, `user_id`, `indirizzo`),
+  KEY `idx_coda` (`stato`, `id`),
+  KEY `idx_avviso` (`avviso_id`, `stato`),
+  KEY `idx_lotto` (`lotto`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;

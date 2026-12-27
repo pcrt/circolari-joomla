@@ -18,6 +18,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Toolbar\Toolbar;
 use Joomla\CMS\Toolbar\ToolbarHelper;
+use Pcrt\Component\Circolari\Administrator\Service\CodaAvvisi;
 
 /**
  * Il modulo di una circolare.
@@ -39,6 +40,14 @@ class HtmlView extends BaseHtmlView
      */
     protected $state;
 
+    /**
+     * L'ultimo avviso via email chiesto per questa circolare, se ce n'e' uno e se chi guarda
+     * ha il permesso di inviare gli avvisi.
+     *
+     * @var object|null
+     */
+    protected $avviso;
+
     public function display($tpl = null): void
     {
         /** @var \Pcrt\Component\Circolari\Administrator\Model\CircolareModel $modello */
@@ -48,6 +57,12 @@ class HtmlView extends BaseHtmlView
         $this->form  = $modello->getForm();
         $this->item  = $modello->getItem();
         $this->state = $modello->getState();
+
+        // Accanto all'interruttore «Invia l'avviso» si dice com'e' andato l'ultimo: chi sta
+        // per chiederne un altro deve sapere se il precedente e' ancora in corso.
+        if ((int) $this->item->id > 0 && $this->getCurrentUser()->authorise('circolari.avvisi', 'com_circolari')) {
+            $this->avviso = (new CodaAvvisi())->ultimo((int) $this->item->id);
+        }
 
         $this->addToolbar();
 

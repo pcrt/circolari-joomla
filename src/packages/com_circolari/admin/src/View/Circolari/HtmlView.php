@@ -16,6 +16,7 @@ use Joomla\CMS\Helper\ContentHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Toolbar\ToolbarHelper;
+use Pcrt\Component\Circolari\Administrator\Service\CodaAvvisi;
 
 /**
  * L'elenco delle circolari.
@@ -47,6 +48,14 @@ class HtmlView extends BaseHtmlView
      */
     protected $state;
 
+    /**
+     * L'ultimo avviso via email di ogni circolare della pagina che ne ha avuto uno: numero
+     * della circolare => avviso. Vuoto per chi non ha il permesso di inviare gli avvisi.
+     *
+     * @var array<int, object>
+     */
+    protected $avvisi = [];
+
     public function display($tpl = null): void
     {
         /** @var \Pcrt\Component\Circolari\Administrator\Model\CircolariModel $modello */
@@ -58,6 +67,12 @@ class HtmlView extends BaseHtmlView
         $this->state         = $modello->getState();
         $this->filterForm    = $modello->getFilterForm();
         $this->activeFilters = $modello->getActiveFilters();
+
+        // Chi pubblica deve vedere qui, senza andarlo a cercare, se un avviso e' ancora in
+        // corso o non e' arrivato a qualcuno.
+        if ($this->items && $this->getCurrentUser()->authorise('circolari.avvisi', 'com_circolari')) {
+            $this->avvisi = (new CodaAvvisi())->ultimi(array_map(static fn (object $circolare): int => (int) $circolare->id, $this->items));
+        }
 
         $this->addToolbar();
 

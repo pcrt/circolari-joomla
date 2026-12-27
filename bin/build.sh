@@ -8,13 +8,15 @@
 # Il pacchetto E' la cartella src/, cosi' com'e':
 #
 #     pkg_circolari.xml        il manifest del pacchetto
-#     script.php               lo script di installazione (versioni minime, prima categoria)
+#     script.php               lo script di installazione (versioni minime, prima categoria,
+#                              permessi, attivita' pianificata degli avvisi)
 #     LICENSE.txt
 #     language/                nome e descrizione del pacchetto
 #     packages/
 #         com_circolari/           il componente (admin/, site/, media/)
 #         mod_circolari/           il modulo
 #         plg_finder_circolari/    il plugin di ricerca
+#         plg_task_circolari/      il plugin delle attivita' pianificate (invio degli avvisi)
 #
 # Non c'e' un passaggio che rimonta i file in un'altra forma: un elenco di cartelle da
 # copiare e' un elenco da cui prima o poi se ne dimentica una. Costruire vuol dire
@@ -41,7 +43,7 @@ MANIFEST="$SORGENTE/pkg_circolari.xml"
 source "$RADICE/bin/_php.sh"
 
 # La versione NON si scrive qui: si legge dal manifest del pacchetto. Un numero di versione
-# scritto in due posti e' un numero sbagliato in uno dei due (che i quattro manifest dicano
+# scritto in due posti e' un numero sbagliato in uno dei due (che i cinque manifest dicano
 # lo stesso numero lo controlla il guardiano).
 VERSIONE="$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' "$MANIFEST" | head -1)"
 
@@ -131,6 +133,8 @@ INDISPENSABILI=(
 	"packages/com_circolari/media/joomla.asset.json"
 	"packages/mod_circolari/mod_circolari.xml"
 	"packages/plg_finder_circolari/circolari.xml"
+	"packages/plg_task_circolari/circolari.xml"
+	"packages/plg_task_circolari/services/provider.php"
 	# Le lingue: se spariscono Joomla non protesta, mostra le chiavi al posto dei testi.
 	"language/it-IT/pkg_circolari.sys.ini"
 	"packages/com_circolari/admin/language/it-IT/com_circolari.ini"
@@ -138,6 +142,7 @@ INDISPENSABILI=(
 	"packages/com_circolari/site/language/it-IT/com_circolari.ini"
 	"packages/mod_circolari/language/it-IT/mod_circolari.ini"
 	"packages/plg_finder_circolari/language/it-IT/plg_finder_circolari.ini"
+	"packages/plg_task_circolari/language/it-IT/plg_task_circolari.ini"
 )
 for pezzo in "${INDISPENSABILI[@]}"; do
 	[ -e "$LAVORO/$pezzo" ] || { echo "ERRORE: manca dal pacchetto: $pezzo" >&2; exit 1; }

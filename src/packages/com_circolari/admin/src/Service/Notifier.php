@@ -17,7 +17,6 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
-use Joomla\CMS\Mail\MailerFactoryInterface;
 use Joomla\CMS\Mail\MailHelper;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\User\User;
@@ -27,7 +26,7 @@ use Pcrt\Component\Circolari\Administrator\Helper\OpzioniHelper;
 use Pcrt\Component\Circolari\Administrator\Helper\VisibilitaHelper;
 
 /**
- * L'avviso via email ai destinatari di una circolare.
+ * L'avviso via email ai destinatari di una circolare: chi lo riceve e che cosa dice.
  *
  * A CHI ARRIVA
  * Ai gruppi di utenti scelti nella circolare. Per ogni gruppo:
@@ -45,13 +44,19 @@ use Pcrt\Component\Circolari\Administrator\Helper\VisibilitaHelper;
  * Lo chiede chi salva la circolare, se ha il permesso di inviare gli avvisi, e solo per una
  * circolare che in quel momento e' in pubblicazione: l'avviso porta a una pagina, e una
  * pagina che i destinatari non possono aprire non si annuncia.
+ *
+ * Qui i messaggi non si spediscono: si mettono in coda. Il messaggio si scrive adesso, con
+ * il titolo, la scadenza e l'indirizzo della circolare come sono nel momento della
+ * richiesta e nella lingua di chi la fa; a spedire pensa la coda, piu' tardi e a gruppi
+ * (vedi CodaAvvisi). Per questo l'indirizzo della circolare si calcola qui: l'attivita'
+ * pianificata puo' girare dalla riga di comando, dove il sito non sa come si chiama.
  */
 class Notifier
 {
     /**
-     * L'avviso chiesto da chi salva una circolare: controlla se si puo' mandare, lo manda
-     * e dice com'e' andata. Le due strade del salvataggio (amministrazione e sito) passano
-     * da qui, cosi' le regole sono le stesse.
+     * L'avviso chiesto da chi salva una circolare: controlla se si puo' mandare, lo mette
+     * in coda e dice com'e' andata. Le due strade del salvataggio (amministrazione e sito)
+     * passano da qui, cosi' le regole sono le stesse.
      *
      * @param   int   $id      Numero della circolare
      * @param   User  $utente  Chi ha salvato
@@ -66,47 +71,65 @@ class Notifier
             return [Text::_('COM_CIRCOLARI_AVVISO_SENZA_PERMESSO'), 'warning'];
         }
 
-        if (!VisibilitaHelper::inPubblicazione(Factory::getContainer()->get(DatabaseInterface::class), $id)) {
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+
+        if (!VisibilitaHelper::inPubblicazione($db, $id)) {
             return [Text::_('COM_CIRCOLARI_AVVISO_NON_IN_PUBBLICAZIONE'), 'warning'];
         }
 
-        $partiti = $this->sendForCircolare($id, ['onlyIfFirmaObbligatoria' => false]);
+        // Con la posta del sito spenta i messaggi resterebbero in coda a tempo indeterminato,
+        // per partire tutti insieme il giorno in cui qualcuno la riaccende: meglio dirlo ora.
+        if (!Factory::getApplication()->get('mailonline', 1)) {
+            return [Text::_('COM_CIRCOLARI_AVVISO_POSTA_SPENTA'), 'warning'];
+        }
 
-        return [Text::plural('COM_CIRCOLARI_N_AVVISI_INVIATI', $partiti), $partiti > 0 ? 'message' : 'warning'];
+        $coda    = new CodaAvvisi($db);
+        $inCorso = $coda->inAttesa($id);
+
+        // Un avviso alla volta per circolare: chi salva due volte di seguito non manda due
+        // messaggi alle stesse persone.
+        if ($inCorso > 0) {
+            return [Text::plural('COM_CIRCOLARI_AVVISO_GIA_IN_CORSO', $inCorso), 'warning'];
+        }
+
+        $circolare   = $this->circolare($db, $id);
+        $destinatari = $circolare ? $this->destinatari($db, $id) : [];
+
+        if (!$destinatari) {
+            return [Text::_('COM_CIRCOLARI_AVVISO_SENZA_DESTINATARI'), 'warning'];
+        }
+
+        [$oggetto, $testo] = $this->messaggio($db, $circolare);
+
+        try {
+            $coda->accoda($id, (int) $utente->id, $oggetto, $testo, $destinatari);
+        } catch (\Throwable $errore) {
+            Log::add('Circolare ' . $id . ': avviso non messo in coda (' . $errore->getMessage() . ')', Log::WARNING, 'com_circolari');
+
+            return [Text::_('COM_CIRCOLARI_AVVISO_NON_IN_CODA'), 'error'];
+        }
+
+        $messaggio = Text::plural('COM_CIRCOLARI_N_AVVISI_IN_CODA', \count($destinatari));
+
+        // Se su questo sito la coda non puo' partire, chi pubblica lo deve sapere adesso.
+        if ($coda->invioFermo()) {
+            return [$messaggio . ' ' . Text::_('COM_CIRCOLARI_AVVISI_FERMO_AL_SALVATAGGIO'), 'warning'];
+        }
+
+        return [$messaggio, 'message'];
     }
 
     /**
-     * Invia l'avviso per una circolare.
+     * Oggetto e testo dell'avviso di una circolare, con i segnaposto gia' sostituiti.
      *
-     * @param   int    $id    Numero della circolare
-     * @param   array  $opts  onlyIfFirmaObbligatoria: se vero (predefinito) avvisa solo
-     *                        quando la firma e' obbligatoria
+     * Resta da sostituire solo {NOME}, nel testo: e' diverso per ogni destinatario, e lo
+     * mette la coda quando spedisce.
      *
-     * @return  int  Quanti messaggi sono partiti
+     * @return  array{0: string, 1: string}  Oggetto e testo
      */
-    public function sendForCircolare(int $id, array $opts = []): int
+    private function messaggio(DatabaseInterface $db, \stdClass $circolare): array
     {
-        $soloSeObbligatoria = (bool) ($opts['onlyIfFirmaObbligatoria'] ?? true);
-
-        $db        = Factory::getContainer()->get(DatabaseInterface::class);
-        $circolare = $this->circolare($db, $id);
-
-        if (!$circolare) {
-            return 0;
-        }
-
-        if ($soloSeObbligatoria && (int) $circolare->firma_obbligatoria !== 1) {
-            return 0;
-        }
-
-        $destinatari = $this->destinatari($db, $id);
-
-        if (!$destinatari) {
-            return 0;
-        }
-
-        $this->caricaLingua();
-
+        $id       = (int) $circolare->id;
         $tipo     = $this->tipoDiFirma($db, (int) $circolare->tipologia_firma_id);
         $scadenza = !empty($circolare->scadenza)
             ? HTMLHelper::_('date', $circolare->scadenza, Text::_('DATE_FORMAT_LC2'))
@@ -135,33 +158,11 @@ class Notifier
             '{DIRIGENTE}' => $dirigente,
         ];
 
-        // Un a capo nell'oggetto spezzerebbe l'intestazione del messaggio.
-        $oggetto = MailHelper::cleanSubject(strtr($oggetto, $segnaposto + ['{NOME}' => '']));
-
-        $app     = Factory::getApplication();
-        $fabbrica = Factory::getContainer()->get(MailerFactoryInterface::class);
-        $partiti = 0;
-
-        foreach ($destinatari as $destinatario) {
-            try {
-                $messaggio = $fabbrica->createMailer();
-                $messaggio->setSender([(string) $app->get('mailfrom'), (string) $app->get('fromname')]);
-                $messaggio->addRecipient($destinatario['email']);
-                $messaggio->setSubject($oggetto);
-                $messaggio->isHtml(false);
-                $messaggio->setBody(strtr($testo, $segnaposto + ['{NOME}' => $destinatario['nome']]));
-
-                if ($messaggio->send() === true) {
-                    $partiti++;
-                }
-            } catch (\Throwable $errore) {
-                // Un indirizzo che non funziona non deve fermare gli altri: si annota e si
-                // prosegue. Nel registro non finisce l'indirizzo, solo il motivo.
-                Log::add('Circolare ' . $id . ': avviso non inviato (' . $errore->getMessage() . ')', Log::WARNING, 'com_circolari');
-            }
-        }
-
-        return $partiti;
+        return [
+            // Un a capo nell'oggetto spezzerebbe l'intestazione del messaggio.
+            MailHelper::cleanSubject(strtr($oggetto, $segnaposto + ['{NOME}' => ''])),
+            strtr($testo, $segnaposto),
+        ];
     }
 
     /**
@@ -190,7 +191,7 @@ class Notifier
     private function circolare(DatabaseInterface $db, int $id): ?\stdClass
     {
         $query = $db->createQuery()
-            ->select($db->quoteName(['id', 'catid', 'title', 'firma_obbligatoria', 'tipologia_firma_id', 'scadenza']))
+            ->select($db->quoteName(['id', 'catid', 'title', 'tipologia_firma_id', 'scadenza']))
             ->from($db->quoteName('#__circolari'))
             ->where($db->quoteName('id') . ' = :id')
             ->bind(':id', $id, ParameterType::INTEGER);
@@ -216,7 +217,11 @@ class Notifier
     /**
      * I destinatari dell'avviso, senza doppioni.
      *
-     * @return  array<int, array{email: string, nome: string}>
+     * Per un utente si restituisce il numero, non l'indirizzo: la coda lo legge quando
+     * spedisce, cosi' non resta una copia degli indirizzi in un'altra tabella. Per una
+     * lista di distribuzione si restituisce l'indirizzo, che viene dalle Opzioni.
+     *
+     * @return  array<int, array{user_id: int, indirizzo: string}>
      */
     private function destinatari(DatabaseInterface $db, int $idCircolare): array
     {
@@ -238,7 +243,7 @@ class Notifier
 
         foreach ($gruppi as $gruppo) {
             if (isset($liste[$gruppo])) {
-                $destinatari[strtolower($liste[$gruppo])] = ['email' => $liste[$gruppo], 'nome' => ''];
+                $destinatari[strtolower($liste[$gruppo])] = ['user_id' => 0, 'indirizzo' => $liste[$gruppo]];
             } else {
                 $aiSingoli[] = $gruppo;
             }
@@ -246,12 +251,13 @@ class Notifier
 
         if ($aiSingoli) {
             $query = $db->createQuery()
-                ->select('DISTINCT ' . $db->quoteName('u.id') . ', ' . $db->quoteName('u.name') . ', ' . $db->quoteName('u.email'))
+                ->select('DISTINCT ' . $db->quoteName('u.id') . ', ' . $db->quoteName('u.email'))
                 ->from($db->quoteName('#__users', 'u'))
                 ->join('INNER', $db->quoteName('#__user_usergroup_map', 'm'), $db->quoteName('m.user_id') . ' = ' . $db->quoteName('u.id'))
                 ->whereIn($db->quoteName('m.group_id'), $aiSingoli)
                 ->where($db->quoteName('u.block') . ' = 0')
-                ->where($db->quoteName('u.email') . ' <> ' . $db->quote(''));
+                ->where($db->quoteName('u.email') . ' <> ' . $db->quote(''))
+                ->order($db->quoteName('u.id') . ' ASC');
 
             foreach ($db->setQuery($query)->loadObjectList() ?: [] as $utente) {
                 $indirizzo = trim((string) $utente->email);
@@ -260,7 +266,9 @@ class Notifier
                     continue;
                 }
 
-                $destinatari[strtolower($indirizzo)] ??= ['email' => $indirizzo, 'nome' => (string) $utente->name];
+                // Un indirizzo solo una volta: chi e' gia' raggiunto da una lista, o ha lo
+                // stesso indirizzo di un altro utente, non riceve due messaggi.
+                $destinatari[strtolower($indirizzo)] ??= ['user_id' => (int) $utente->id, 'indirizzo' => ''];
             }
         }
 

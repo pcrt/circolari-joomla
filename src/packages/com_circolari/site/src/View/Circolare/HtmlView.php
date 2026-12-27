@@ -14,6 +14,8 @@ namespace Pcrt\Component\Circolari\Site\View\Circolare;
 
 use Joomla\CMS\Factory;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
+use Pcrt\Component\Circolari\Administrator\Helper\AvvisiHelper;
+use Pcrt\Component\Circolari\Administrator\Service\CodaAvvisi;
 use Pcrt\Component\Circolari\Site\Helper\PaginaHelper;
 
 /**
@@ -96,6 +98,14 @@ class HtmlView extends BaseHtmlView
     protected $ospite = true;
 
     /**
+     * L'ultimo avviso via email di questa circolare: solo per chi potrebbe chiederne uno,
+     * cioe' ha il permesso di inviare gli avvisi e puo' modificare la circolare.
+     *
+     * @var object|null
+     */
+    protected $avviso;
+
+    /**
      * Le classi CSS in piu' per il contenitore della pagina, precedute da uno spazio.
      *
      * @var string
@@ -126,6 +136,16 @@ class HtmlView extends BaseHtmlView
             $this->firmaAperta = $modello->firmaAperta($this->item);
             $this->firma       = $this->ospite ? null : $modello->getFirmaUtente($id, (int) $utente->id);
             $this->firme       = $this->puoVedereFirme ? $modello->getFirme($id) : [];
+        }
+
+        // Chi pubblica dal sito vede qui com'e' andato l'avviso: nell'amministrazione, dove
+        // c'e' la pagina degli avvisi, puo' non entrare mai.
+        if ($this->puoModificare && $utente->authorise('circolari.avvisi', 'com_circolari')) {
+            $this->avviso = (new CodaAvvisi())->ultimo($id);
+
+            if ($this->avviso) {
+                AvvisiHelper::caricaLingua();
+            }
         }
 
         // Si contano le letture degli utenti che hanno fatto l'accesso: e' il numero che

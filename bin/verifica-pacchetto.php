@@ -17,7 +17,7 @@
  *
  * I CONTROLLI
  *   [X] ogni file XML e JSON si legge
- *   [V] la versione e' una sola: uguale nei quattro manifest, e ha il suo file di
+ *   [V] la versione e' una sola: uguale nei cinque manifest, e ha il suo file di
  *       aggiornamento dello schema
  *   [A] c'e' nel sorgente ma non nel pacchetto          -> qualcuno se n'e' dimenticato
  *   [B] un manifest lo promette ma non c'e'              -> l'installazione fallirebbe
@@ -538,7 +538,7 @@ if ($errori) {
         . "      installerebbe un'estensione monca.\n"
         . "  [C] E' nel pacchetto ma nessun manifest lo dichiara, quindi Joomla NON lo installa:\n"
         . "      viaggia nello zip e non arriva mai sul sito. Va dichiarato nel manifest.\n"
-        . "  [V] La versione si scrive nei quattro manifest e deve essere la stessa; ogni\n"
+        . "  [V] La versione si scrive nei cinque manifest e deve essere la stessa; ogni\n"
         . "      versione ha il suo file in sql/updates/mysql/, anche se lo schema non cambia.\n"
         . "  [L] Ogni file PHP comincia con l'avviso di licenza e blocca l'accesso diretto.\n"
         . "  [I] Italiano e inglese hanno gli stessi file, le stesse chiavi e, in ogni testo, gli\n"

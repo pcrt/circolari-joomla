@@ -155,7 +155,9 @@ class CircolariHelper implements DatabaseAwareInterface
         $quante = (int) $params->get('limit', 10);
         $quante = $quante > 0 ? min($quante, self::MASSIMO) : self::MASSIMO;
 
-        $circolari = $db->setQuery($query, 0, $quante)->loadObjectList() ?: [];
+        $query->setLimit($quante);
+
+        $circolari = $db->setQuery($query)->loadObjectList() ?: [];
 
         if (!$circolari) {
             return [];

@@ -17,6 +17,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\AdminModel;
 use Joomla\String\StringHelper;
 use Pcrt\Component\Circolari\Administrator\Helper\AllegatiHelper;
+use Pcrt\Component\Circolari\Administrator\Service\CodaAvvisi;
 
 /**
  * Una circolare, vista dall'amministrazione: il modulo, il salvataggio con allegati e
@@ -223,7 +224,7 @@ class CircolareModel extends AdminModel
 
     /**
      * Cancellando una circolare si cancellano anche allegati (le righe, non i file), gruppi
-     * destinatari e firme: da soli non vogliono dire piu' niente.
+     * destinatari, firme e avvisi: da soli non vogliono dire piu' niente.
      *
      * @param   array  $pks  Numeri delle circolari
      *
@@ -261,7 +262,7 @@ class CircolareModel extends AdminModel
     }
 
     /**
-     * Toglie allegati, destinatari e firme delle circolari che non esistono piu'.
+     * Toglie allegati, destinatari, firme e avvisi delle circolari che non esistono piu'.
      *
      * @param   int[]  $ids  Le circolari di cui era stata chiesta la cancellazione.
      */
@@ -293,5 +294,9 @@ class CircolareModel extends AdminModel
 
             $db->setQuery($query)->execute();
         }
+
+        // Anche gli avvisi: il resoconto e i messaggi ancora in coda. Un avviso che porta a
+        // una circolare cancellata non deve partire.
+        (new CodaAvvisi($db))->togliCircolari($tolte);
     }
 }

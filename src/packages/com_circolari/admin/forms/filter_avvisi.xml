@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<form>
+	<fields name="filter">
+		<field
+			name="search"
+			type="text"
+			label="COM_CIRCOLARI_FILTER_CERCA_LABEL"
+			description="COM_CIRCOLARI_FILTER_CERCA_AVVISI_DESC"
+			hint="JSEARCH_FILTER"
+			inputmode="search"
+		/>
+
+		<field
+			name="stato"
+			type="list"
+			label="JSTATUS"
+			class="js-select-submit-on-change"
+			validate="options"
+			>
+			<option value="">COM_CIRCOLARI_OPTION_TUTTI_GLI_STATI</option>
+			<option value="in_corso">COM_CIRCOLARI_AVVISI_STATO_IN_CORSO</option>
+			<option value="con_errori">COM_CIRCOLARI_AVVISI_STATO_CON_ERRORI</option>
+			<option value="concluso">COM_CIRCOLARI_AVVISI_STATO_CONCLUSO</option>
+			<option value="annullato">COM_CIRCOLARI_AVVISI_STATO_ANNULLATO</option>
+		</field>
+
+		<!-- Solo le circolari che hanno avuto almeno un avviso. -->
+		<field
+			name="circolare_id"
+			type="sql"
+			label="COM_CIRCOLARI_REPORT_CIRCOLARE"
+			header="COM_CIRCOLARI_OPTION_TUTTE_LE_CIRCOLARI"
+			query="SELECT DISTINCT c.id AS value, c.title AS text FROM #__circolari AS c INNER JOIN #__circolari_avvisi AS a ON a.circolare_id = c.id ORDER BY c.title ASC"
+			key_field="value"
+			value_field="text"
+			class="js-select-submit-on-change"
+		/>
+	</fields>
+
+	<fields name="list">
+		<field
+			name="fullordering"
+			type="list"
+			label="JGLOBAL_SORT_BY"
+			class="js-select-submit-on-change"
+			default="a.id DESC"
+			validate="options"
+			>
+			<option value="">JGLOBAL_SORT_BY</option>
+			<option value="a.id ASC">JDATE_ASC</option>
+			<option value="a.id DESC">JDATE_DESC</option>
+			<option value="c.title ASC">JGLOBAL_TITLE_ASC</option>
+			<option value="c.title DESC">JGLOBAL_TITLE_DESC</option>
+		</field>
+
+		<field
+			name="limit"
+			type="limitbox"
+			label="JGLOBAL_LIST_LIMIT"
+			class="js-select-submit-on-change"
+			default="25"
+		/>
+	</fields>
+</form>

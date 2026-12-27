@@ -63,6 +63,22 @@
 			maxlength="255"
 			filter="string"
 		/>
+
+		<!-- Gli avvisi non partono al salvataggio: vanno in coda e li spedisce, a gruppi,
+		     l'attivita' pianificata di Joomla. Questo numero e' la grandezza del gruppo;
+		     ogni quanto parte un gruppo si decide nell'attivita'. -->
+		<field
+			name="avvisi_per_esecuzione"
+			type="number"
+			label="COM_CIRCOLARI_CONFIG_AVVISI_PER_ESECUZIONE_LABEL"
+			description="COM_CIRCOLARI_CONFIG_AVVISI_PER_ESECUZIONE_DESC"
+			default="50"
+			min="1"
+			max="500"
+			step="1"
+			filter="integer"
+			validate="number"
+		/>
 	</fieldset>
 
 	<!-- I file caricati dal modulo del sito. Chi lavora dall'amministrazione sceglie i file

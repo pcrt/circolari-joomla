@@ -68,6 +68,14 @@ abstract class OpzioniHelper
     public const CARTELLA_COPERTINE = 'circolari/covers';
 
     /**
+     * Quanti messaggi di avviso partono a ogni esecuzione della coda quando le Opzioni non
+     * dicono altro, e il numero piu' alto che si puo' scegliere. Cinquanta ogni cinque
+     * minuti fanno seicento messaggi all'ora, sotto i limiti dei fornitori piu' comuni.
+     */
+    public const AVVISI_PER_ESECUZIONE         = 50;
+    public const AVVISI_PER_ESECUZIONE_MASSIMO = 500;
+
+    /**
      * Le Opzioni del componente.
      */
     private static function opzioni(): Registry
@@ -271,6 +279,19 @@ abstract class OpzioniHelper
     public static function firmaAvviso(): string
     {
         return trim((string) self::opzioni()->get('avviso_firma', ''));
+    }
+
+    /**
+     * Quanti messaggi spedisce ogni esecuzione della coda degli avvisi.
+     *
+     * Con l'intervallo dell'attivita' pianificata decide quanti messaggi partono in un'ora:
+     * chi ha un limite dal fornitore di posta lo rispetta abbassando questo numero.
+     */
+    public static function avvisiPerEsecuzione(): int
+    {
+        $quanti = (int) self::opzioni()->get('avvisi_per_esecuzione', self::AVVISI_PER_ESECUZIONE);
+
+        return $quanti > 0 ? min($quanti, self::AVVISI_PER_ESECUZIONE_MASSIMO) : self::AVVISI_PER_ESECUZIONE;
     }
 
     /**

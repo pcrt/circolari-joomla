@@ -22,12 +22,14 @@ use Joomla\CMS\Router\Route;
 use Joomla\Database\DatabaseInterface;
 use Pcrt\Component\Circolari\Administrator\Helper\AllegatiHelper;
 use Pcrt\Component\Circolari\Administrator\Helper\CsvHelper;
+use Pcrt\Component\Circolari\Administrator\Service\CodaAvvisi;
 use Pcrt\Component\Circolari\Administrator\Service\Notifier;
 use Pcrt\Component\Circolari\Site\Helper\RouteHelper;
 use Pcrt\Component\Circolari\Site\Service\Caricamenti;
 
 /**
- * Le azioni del sito su una circolare: inserirla, modificarla, firmarla, scaricare le firme.
+ * Le azioni del sito su una circolare: inserirla, modificarla, firmarla, scaricare le firme,
+ * riprovare un avviso via email.
  *
  * Inserimento e modifica seguono la strada dell'amministrazione: stesso modulo, stesse
  * regole, stesso salvataggio. Qui si aggiungono solo i file caricati dal modulo del sito.
@@ -313,6 +315,41 @@ class CircolareController extends FormController
             ],
             $righe
         );
+    }
+
+    /**
+     * Rimette in coda i messaggi non riusciti dell'ultimo avviso di una circolare.
+     *
+     * Chi pubblica dal sito non entra nell'amministrazione: l'esito dell'avviso lo vede
+     * nella pagina della circolare, e da li' puo' riprovare. Vale la regola di chi chiede
+     * l'avviso: il permesso di inviare gli avvisi e quello di modificare questa circolare.
+     *
+     * @return  void
+     */
+    public function riprovaAvvisi(): void
+    {
+        $this->checkToken();
+
+        $id = $this->input->post->getInt('id', 0);
+
+        /** @var \Pcrt\Component\Circolari\Site\Model\CircolareModel $modello */
+        $modello = $this->getModel('Circolare', 'Site', ['ignore_request' => true]);
+
+        // Una circolare che non esiste, o che chi chiede non puo' vedere, e' un errore 404.
+        $circolare = $modello->getItem($id);
+
+        if (!$this->app->getIdentity()->authorise('circolari.avvisi', 'com_circolari') || !$modello->puoModificare($circolare)) {
+            throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'), 403);
+        }
+
+        $this->lingueDelModulo();
+
+        $coda   = new CodaAvvisi();
+        $avviso = $coda->ultimo($id);
+        $quanti = $avviso ? $coda->riprova([(int) $avviso->id]) : 0;
+
+        $this->setMessage(Text::plural('COM_CIRCOLARI_N_AVVISI_RIMESSI_IN_CODA', $quanti), $quanti > 0 ? 'message' : 'info');
+        $this->setRedirect(Route::_(RouteHelper::circolare($id), false));
     }
 
     /**

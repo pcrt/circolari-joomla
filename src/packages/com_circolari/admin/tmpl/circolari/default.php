@@ -15,6 +15,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Layout\LayoutHelper;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Session\Session;
+use Pcrt\Component\Circolari\Administrator\Helper\AvvisiHelper;
 
 /** @var \Pcrt\Component\Circolari\Administrator\View\Circolari\HtmlView $this */
 
@@ -127,6 +128,22 @@ if ($saveOrder && !empty($this->items)) {
                                             <div class="small">
                                                 <?php echo Text::_('JCATEGORY') . ': ' . $this->escape($item->category_title ?? ''); ?>
                                             </div>
+                                            <?php
+                                            // L'ultimo avviso via email si mostra solo quando c'e' qualcosa da sapere:
+                                            // messaggi ancora in attesa, oppure non riusciti.
+                                            $avviso = $this->avvisi[(int) $item->id] ?? null;
+                                            ?>
+                                            <?php if ($avviso && ((int) $avviso->in_attesa > 0 || (int) $avviso->falliti > 0)) : ?>
+                                                <div class="small">
+                                                    <a href="<?php echo Route::_('index.php?option=com_circolari&view=avvisi&filter[circolare_id]=' . (int) $item->id . '&filter[stato]=&filter[search]='); ?>">
+                                                        <span class="badge <?php echo AvvisiHelper::colore(AvvisiHelper::stato($avviso)); ?>">
+                                                            <?php echo (int) $avviso->in_attesa > 0
+                                                                ? Text::sprintf('COM_CIRCOLARI_AVVISO_RIGA_IN_ATTESA', (int) $avviso->in_attesa)
+                                                                : Text::sprintf('COM_CIRCOLARI_AVVISO_RIGA_NON_RIUSCITI', (int) $avviso->falliti); ?>
+                                                        </span>
+                                                    </a>
+                                                </div>
+                                            <?php endif; ?>
                                         </div>
                                     </th>
                                     <td class="small d-none d-md-table-cell">
