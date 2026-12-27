@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<form>
+	<fieldset name="details">
+		<field
+			name="title"
+			type="text"
+			label="JGLOBAL_TITLE"
+			required="true"
+			maxlength="255"
+		/>
+
+		<field
+			name="alias"
+			type="text"
+			label="JFIELD_ALIAS_LABEL"
+			description="JFIELD_ALIAS_DESC"
+			hint="JFIELD_ALIAS_PLACEHOLDER"
+		/>
+
+		<field
+			name="catid"
+			type="categoryedit"
+			label="JCATEGORY"
+			extension="com_circolari"
+			addfieldprefix="Joomla\Component\Categories\Administrator\Field"
+			required="true"
+		/>
+
+		<field
+			name="description"
+			type="editor"
+			label="COM_CIRCOLARI_FIELD_TESTO_LABEL"
+			filter="\Joomla\CMS\Component\ComponentHelper::filterText"
+			buttons="true"
+			hide="readmore,pagebreak"
+		/>
+
+		<field
+			name="image"
+			type="media"
+			label="COM_CIRCOLARI_FIELD_IMMAGINE_LABEL"
+			description="COM_CIRCOLARI_FIELD_IMMAGINE_DESC"
+			directory="circolari"
+			types="images"
+			preview="true"
+		/>
+
+		<field
+			name="attachments"
+			type="subform"
+			label="COM_CIRCOLARI_FIELD_ALLEGATI_LABEL"
+			description="COM_CIRCOLARI_FIELD_ALLEGATI_DESC"
+			formsource="administrator/components/com_circolari/forms/attachments.xml"
+			multiple="true"
+			layout="joomla.form.field.subform.repeatable-table"
+		/>
+	</fieldset>
+
+	<fieldset name="firma" label="COM_CIRCOLARI_FIELDSET_FIRMA">
+		<field
+			name="usergroup_ids"
+			type="usergrouplist"
+			label="COM_CIRCOLARI_FIELD_GRUPPI_LABEL"
+			description="COM_CIRCOLARI_FIELD_GRUPPI_DESC"
+			multiple="true"
+			layout="joomla.form.field.list-fancy-select"
+		/>
+
+		<field
+			name="firma_obbligatoria"
+			type="radio"
+			label="COM_CIRCOLARI_FIELD_FIRMA_OBBLIGATORIA_LABEL"
+			description="COM_CIRCOLARI_FIELD_FIRMA_OBBLIGATORIA_DESC"
+			layout="joomla.form.field.radio.switcher"
+			default="0"
+			filter="integer"
+			>
+			<option value="0">JNO</option>
+			<option value="1">JYES</option>
+		</field>
+
+		<!-- Due elenchi per lo stesso dato: con la firma obbligatoria servono i tipi che
+		     hanno dei pulsanti, senza firma quelli che servono solo per l'avviso via email. -->
+		<field
+			name="tipologia_firma_id"
+			type="sql"
+			label="COM_CIRCOLARI_FIELD_TIPO_FIRMA_LABEL"
+			description="COM_CIRCOLARI_FIELD_TIPO_FIRMA_DESC"
+			header="COM_CIRCOLARI_OPTION_NESSUN_TIPO"
+			query="SELECT t.id AS value, t.nome AS text FROM #__circolari_firmetipi AS t WHERE t.state = 1 AND EXISTS (SELECT 1 FROM #__circolari_firmetipi_bottoni AS b WHERE b.firmatipo_id = t.id) ORDER BY t.nome ASC"
+			key_field="value"
+			value_field="text"
+			filter="integer"
+			showon="firma_obbligatoria:1"
+		/>
+
+		<field
+			name="tipologia_firma_id_nob"
+			type="sql"
+			label="COM_CIRCOLARI_FIELD_TIPO_EMAIL_LABEL"
+			description="COM_CIRCOLARI_FIELD_TIPO_EMAIL_DESC"
+			header="COM_CIRCOLARI_OPTION_NESSUN_TIPO"
+			query="SELECT t.id AS value, t.nome AS text FROM #__circolari_firmetipi AS t WHERE t.state = 1 AND NOT EXISTS (SELECT 1 FROM #__circolari_firmetipi_bottoni AS b WHERE b.firmatipo_id = t.id) ORDER BY t.nome ASC"
+			key_field="value"
+			value_field="text"
+			filter="integer"
+			showon="firma_obbligatoria:0"
+		/>
+
+		<field
+			name="scadenza"
+			type="calendar"
+			label="COM_CIRCOLARI_FIELD_SCADENZA_LABEL"
+			description="COM_CIRCOLARI_FIELD_SCADENZA_DESC"
+			translateformat="true"
+			showtime="true"
+			filter="user_utc"
+			showon="firma_obbligatoria:1"
+		/>
+
+		<!-- Non e' un dato della circolare: e' un comando per questo salvataggio. Il modulo
+		     lo scarta (filter="unset") e il controller lo legge dalla richiesta. -->
+		<field
+			name="notify"
+			type="radio"
+			label="COM_CIRCOLARI_FIELD_AVVISA_LABEL"
+			description="COM_CIRCOLARI_FIELD_AVVISA_DESC"
+			layout="joomla.form.field.radio.switcher"
+			default="0"
+			filter="unset"
+			>
+			<option value="0">JNO</option>
+			<option value="1">JYES</option>
+		</field>
+	</fieldset>
+
+	<fieldset name="publishing" label="JGLOBAL_FIELDSET_PUBLISHING">
+		<field
+			name="state"
+			type="list"
+			label="JSTATUS"
+			class="form-select-color-state"
+			default="1"
+			filter="integer"
+			validate="options"
+			>
+			<option value="1">JPUBLISHED</option>
+			<option value="0">JUNPUBLISHED</option>
+			<option value="2">JARCHIVED</option>
+			<option value="-2">JTRASHED</option>
+		</field>
+
+		<field
+			name="publish_up"
+			type="calendar"
+			label="JGLOBAL_FIELD_PUBLISH_UP_LABEL"
+			translateformat="true"
+			showtime="true"
+			filter="user_utc"
+		/>
+
+		<field
+			name="publish_down"
+			type="calendar"
+			label="JGLOBAL_FIELD_PUBLISH_DOWN_LABEL"
+			translateformat="true"
+			showtime="true"
+			filter="user_utc"
+		/>
+
+		<!-- Chi e quando: li scrive la tabella a ogni salvataggio, qui si leggono soltanto. -->
+		<field
+			name="created"
+			type="calendar"
+			label="JGLOBAL_FIELD_CREATED_LABEL"
+			translateformat="true"
+			showtime="true"
+			filter="unset"
+			readonly="true"
+		/>
+
+		<field
+			name="created_by"
+			type="user"
+			label="JGLOBAL_FIELD_CREATED_BY_LABEL"
+			filter="unset"
+			readonly="true"
+		/>
+
+		<field
+			name="modified"
+			type="calendar"
+			label="JGLOBAL_FIELD_MODIFIED_LABEL"
+			translateformat="true"
+			showtime="true"
+			filter="unset"
+			readonly="true"
+		/>
+
+		<field
+			name="modified_by"
+			type="user"
+			label="JGLOBAL_FIELD_MODIFIED_BY_LABEL"
+			filter="unset"
+			readonly="true"
+		/>
+
+		<field
+			name="hits"
+			type="number"
+			label="JGLOBAL_HITS"
+			class="readonly"
+			default="0"
+			filter="unset"
+			readonly="true"
+		/>
+
+		<field
+			name="id"
+			type="text"
+			label="JGLOBAL_FIELD_ID_LABEL"
+			class="readonly"
+			default="0"
+			filter="integer"
+			readonly="true"
+		/>
+	</fieldset>
+</form>

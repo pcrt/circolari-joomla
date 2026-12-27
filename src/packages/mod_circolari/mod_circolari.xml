@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="module" client="site" method="upgrade">
+	<name>mod_circolari</name>
+	<author>Eddy Prosperi</author>
+	<creationDate>2026-12</creationDate>
+	<copyright>2025 Eddy Prosperi</copyright>
+	<license>GNU General Public License version 2 or later (GPL-2.0-or-later); see LICENSE.txt</license>
+	<authorEmail>eddy.prosperi@protocollicreativi.it</authorEmail>
+	<authorUrl>https://github.com/pcrt/circolari-joomla</authorUrl>
+	<version>2.0.0</version>
+	<description>MOD_CIRCOLARI_XML_DESCRIPTION</description>
+	<namespace path="src">Pcrt\Module\Circolari</namespace>
+
+	<files>
+		<folder module="mod_circolari">services</folder>
+		<folder>language</folder>
+		<folder>src</folder>
+		<folder>tmpl</folder>
+	</files>
+
+	<media destination="mod_circolari" folder="media">
+		<folder>css</folder>
+	</media>
+
+	<config>
+		<fields name="params">
+			<fieldset name="basic">
+				<field
+					name="catid"
+					type="category"
+					label="JCATEGORY"
+					description="MOD_CIRCOLARI_FIELD_CATEGORIA_DESC"
+					extension="com_circolari"
+					default="0"
+					filter="integer"
+					>
+					<option value="0">MOD_CIRCOLARI_OPTION_TUTTE_LE_CATEGORIE</option>
+				</field>
+
+				<field
+					name="limit"
+					type="number"
+					label="MOD_CIRCOLARI_FIELD_NUMERO_LABEL"
+					description="MOD_CIRCOLARI_FIELD_NUMERO_DESC"
+					default="10"
+					min="1"
+					max="100"
+					step="1"
+					filter="integer"
+				/>
+
+				<field
+					name="ordering"
+					type="list"
+					label="MOD_CIRCOLARI_FIELD_ORDINE_LABEL"
+					default="publish_up"
+					validate="options"
+					>
+					<option value="publish_up">MOD_CIRCOLARI_OPTION_ORDINE_PUBBLICAZIONE</option>
+					<option value="scadenza">MOD_CIRCOLARI_OPTION_ORDINE_SCADENZA</option>
+					<option value="title">MOD_CIRCOLARI_OPTION_ORDINE_TITOLO</option>
+					<option value="ordering">MOD_CIRCOLARI_OPTION_ORDINE_MANUALE</option>
+					<option value="id">MOD_CIRCOLARI_OPTION_ORDINE_ID</option>
+				</field>
+
+				<field
+					name="ordering_direction"
+					type="list"
+					label="MOD_CIRCOLARI_FIELD_DIREZIONE_LABEL"
+					default="DESC"
+					validate="options"
+					>
+					<option value="DESC">MOD_CIRCOLARI_OPTION_DECRESCENTE</option>
+					<option value="ASC">MOD_CIRCOLARI_OPTION_CRESCENTE</option>
+				</field>
+
+				<field
+					name="show_date"
+					type="radio"
+					label="MOD_CIRCOLARI_FIELD_DATA_LABEL"
+					layout="joomla.form.field.radio.switcher"
+					default="1"
+					filter="integer"
+					>
+					<option value="0">JHIDE</option>
+					<option value="1">JSHOW</option>
+				</field>
+
+				<field
+					name="show_hits"
+					type="radio"
+					label="MOD_CIRCOLARI_FIELD_VISITE_LABEL"
+					layout="joomla.form.field.radio.switcher"
+					default="0"
+					filter="integer"
+					>
+					<option value="0">JHIDE</option>
+					<option value="1">JSHOW</option>
+				</field>
+
+				<field
+					name="hide_empty"
+					type="radio"
+					label="MOD_CIRCOLARI_FIELD_VUOTO_LABEL"
+					description="MOD_CIRCOLARI_FIELD_VUOTO_DESC"
+					layout="joomla.form.field.radio.switcher"
+					default="0"
+					filter="integer"
+					>
+					<option value="0">JNO</option>
+					<option value="1">JYES</option>
+				</field>
+
+				<field
+					name="descrizione"
+					type="textarea"
+					label="MOD_CIRCOLARI_FIELD_DESCRIZIONE_LABEL"
+					description="MOD_CIRCOLARI_FIELD_DESCRIZIONE_DESC"
+					rows="3"
+					filter="string"
+				/>
+
+				<field
+					name="testo_bottone"
+					type="text"
+					label="MOD_CIRCOLARI_FIELD_TESTO_PULSANTE_LABEL"
+					description="MOD_CIRCOLARI_FIELD_TESTO_PULSANTE_DESC"
+					filter="string"
+				/>
+
+				<field
+					name="link_bottone"
+					type="url"
+					label="MOD_CIRCOLARI_FIELD_LINK_PULSANTE_LABEL"
+					description="MOD_CIRCOLARI_FIELD_LINK_PULSANTE_DESC"
+					relative="true"
+					filter="url"
+					validate="url"
+					showon="testo_bottone!:"
+				/>
+			</fieldset>
+
+			<fieldset name="filter" label="MOD_CIRCOLARI_FIELDSET_DESTINATARI">
+				<field
+					name="tipologia_firma"
+					type="sql"
+					label="MOD_CIRCOLARI_FIELD_TIPI_LABEL"
+					description="MOD_CIRCOLARI_FIELD_TIPI_DESC"
+					query="SELECT id AS value, nome AS text FROM #__circolari_firmetipi WHERE state = 1 ORDER BY nome"
+					key_field="value"
+					value_field="text"
+					multiple="true"
+					layout="joomla.form.field.list-fancy-select"
+				/>
+
+				<field
+					name="filter_by_user_groups"
+					type="radio"
+					label="MOD_CIRCOLARI_FIELD_SOLO_MIE_LABEL"
+					description="MOD_CIRCOLARI_FIELD_SOLO_MIE_DESC"
+					layout="joomla.form.field.radio.switcher"
+					default="0"
+					filter="integer"
+					>
+					<option value="0">JNO</option>
+					<option value="1">JYES</option>
+				</field>
+
+				<field
+					name="filter_by_signature"
+					type="radio"
+					label="MOD_CIRCOLARI_FIELD_PER_FIRMA_LABEL"
+					description="MOD_CIRCOLARI_FIELD_PER_FIRMA_DESC"
+					layout="joomla.form.field.radio.switcher"
+					default="0"
+					filter="integer"
+					showon="filter_by_user_groups:1"
+					>
+					<option value="0">JNO</option>
+					<option value="1">JYES</option>
+				</field>
+
+				<field
+					name="signature_state"
+					type="list"
+					label="MOD_CIRCOLARI_FIELD_STATO_FIRMA_LABEL"
+					default="unsigned"
+					validate="options"
+					showon="filter_by_user_groups:1[AND]filter_by_signature:1"
+					>
+					<option value="unsigned">MOD_CIRCOLARI_OPTION_DA_FIRMARE</option>
+					<option value="signed">MOD_CIRCOLARI_OPTION_FIRMATE</option>
+				</field>
+			</fieldset>
+
+			<fieldset name="advanced">
+				<field
+					name="layout"
+					type="modulelayout"
+					label="JFIELD_ALT_LAYOUT_LABEL"
+					class="form-select"
+					validate="moduleLayout"
+				/>
+
+				<field
+					name="moduleclass_sfx"
+					type="textarea"
+					label="COM_MODULES_FIELD_MODULECLASS_SFX_LABEL"
+					rows="3"
+					validate="CssIdentifier"
+				/>
+			</fieldset>
+		</fields>
+	</config>
+</extension>

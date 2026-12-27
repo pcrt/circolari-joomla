@@ -1,0 +1,19 @@
+# Cosa NON finisce nel pacchetto, e PERCHE'.
+#
+# Lo leggono DUE strumenti, e devono restare d'accordo:
+#   - bin/build.sh               toglie dal pacchetto tutto cio' che combacia
+#   - bin/verifica-pacchetto.php non lo segnala come "dimenticato"
+#
+# Sta scritto qui una volta sola di proposito: la stessa regola in due posti sono due
+# regole, e prima o poi una cambia e l'altra no.
+#
+# FORMATO: un glob per riga, applicato al NOME del file o della cartella, a qualsiasi
+# profondita'. Il testo dopo # e' un commento.
+#
+# REGOLA: chi aggiunge una riga scrive il motivo. Senza motivo, "non spedito" e
+# "dimenticato" diventano indistinguibili.
+
+.DS_Store        # spazzatura del Finder di macOS
+Thumbs.db        # spazzatura di Esplora file di Windows
+*.log            # log: non sono prodotto
+.git*            # .gitkeep e simili: servono al repository, non a chi installa

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://developer.joomla.org/schemas/json-schema/web_assets.json",
+  "name": "com_circolari",
+  "description": "Circolari Online",
+  "license": "GPL-2.0-or-later",
+  "assets": [
+    {
+      "name": "com_circolari.sito",
+      "type": "style",
+      "uri": "com_circolari/sito.css"
+    },
+    {
+      "name": "com_circolari.modulo",
+      "type": "script",
+      "uri": "com_circolari/modulo.js",
+      "dependencies": [
+        "core"
+      ],
+      "attributes": {
+        "defer": true
+      }
+    }
+  ]
+}

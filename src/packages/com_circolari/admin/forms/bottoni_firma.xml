@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<form>
+	<field
+		name="id"
+		type="hidden"
+		filter="integer"
+	/>
+
+	<field
+		name="etichetta"
+		type="text"
+		label="COM_CIRCOLARI_FIELD_PULSANTE_TESTO_LABEL"
+		required="true"
+		maxlength="255"
+	/>
+</form>

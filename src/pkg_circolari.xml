@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="package" method="upgrade">
+	<name>pkg_circolari</name>
+	<packagename>circolari</packagename>
+	<author>Eddy Prosperi</author>
+	<creationDate>2026-12</creationDate>
+	<copyright>2025 Eddy Prosperi</copyright>
+	<license>GNU General Public License version 2 or later (GPL-2.0-or-later); see LICENSE.txt</license>
+	<authorEmail>eddy.prosperi@protocollicreativi.it</authorEmail>
+	<authorUrl>https://github.com/pcrt/circolari-joomla</authorUrl>
+	<version>2.0.0</version>
+	<description>PKG_CIRCOLARI_XML_DESCRIPTION</description>
+
+	<!-- I tre pezzi si tolgono insieme al pacchetto, non uno alla volta: un modulo o un
+	     plugin rimasti senza il componente cercano tabelle che non ci sono piu'. -->
+	<blockChildUninstall>true</blockChildUninstall>
+
+	<scriptfile>script.php</scriptfile>
+
+	<!-- Cartelle, non zip annidati: Joomla accetta entrambe le forme, e cosi' il pacchetto
+	     e' src/ com'e', senza un passaggio di ricomposizione da cui dimenticare un file.
+	     Stanno in una sottocartella perche' in cima al pacchetto ci sia un manifest solo:
+	     Joomla riconosce il tipo di cio' che si installa dal primo manifest che trova fino
+	     a un livello di profondita', e con i tre pezzi in cima lo chiamerebbe «componente». -->
+	<files folder="packages">
+		<file type="component" id="com_circolari">com_circolari</file>
+		<file type="module" id="mod_circolari" client="site">mod_circolari</file>
+		<file type="plugin" id="circolari" group="finder">plg_finder_circolari</file>
+	</files>
+
+	<!-- Un pacchetto non ha una cartella sua sul sito: nome e descrizione possono stare
+	     solo nella cartella delle lingue di Joomla. E' l'unico posto dove usiamo <languages>;
+	     le lingue dei tre pezzi viaggiano dentro le loro cartelle. -->
+	<languages folder="language">
+		<language tag="en-GB">en-GB/pkg_circolari.sys.ini</language>
+		<language tag="it-IT">it-IT/pkg_circolari.sys.ini</language>
+	</languages>
+
+	<updateservers>
+		<server type="extension" priority="1" name="Circolari Online">https://raw.githubusercontent.com/pcrt/circolari-joomla/main/updateserver/pkg_circolari.xml</server>
+	</updateservers>
+</extension>

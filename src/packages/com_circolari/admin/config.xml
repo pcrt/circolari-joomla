@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config>
+	<fieldset
+		name="notifiche"
+		label="COM_CIRCOLARI_CONFIG_NOTIFICHE_LABEL"
+		description="COM_CIRCOLARI_CONFIG_NOTIFICHE_DESC"
+	>
+		<!-- Per un gruppo con una lista di distribuzione: l'avviso parte una volta sola verso
+		     la lista, invece che a ciascun utente del gruppo. -->
+		<field
+			name="indirizzi_gruppo"
+			type="subform"
+			label="COM_CIRCOLARI_CONFIG_LISTE_LABEL"
+			description="COM_CIRCOLARI_CONFIG_LISTE_DESC"
+			multiple="true"
+			layout="joomla.form.field.subform.repeatable-table"
+			>
+			<form>
+				<field
+					name="gruppo"
+					type="usergrouplist"
+					label="COM_CIRCOLARI_CONFIG_LISTE_GRUPPO_LABEL"
+					required="true"
+				/>
+				<field
+					name="email"
+					type="email"
+					label="COM_CIRCOLARI_CONFIG_LISTE_EMAIL_LABEL"
+					required="true"
+					validate="email"
+				/>
+			</form>
+		</field>
+	</fieldset>
+
+	<fieldset
+		name="permissions"
+		label="JCONFIG_PERMISSIONS_LABEL"
+		description="JCONFIG_PERMISSIONS_DESC"
+	>
+		<field
+			name="rules"
+			type="rules"
+			label="JCONFIG_PERMISSIONS_LABEL"
+			filter="rules"
+			validate="rules"
+			component="com_circolari"
+			section="component"
+		/>
+	</fieldset>
+</config>

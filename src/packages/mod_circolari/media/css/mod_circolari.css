@@ -1,0 +1,95 @@
+/**
+ * Circolari Online: stili del modulo.
+ *
+ * Pochi e neutri: colori e caratteri li decide il template.
+ *
+ * @copyright  2025 Eddy Prosperi
+ * @license    GNU General Public License version 2 or later; see LICENSE.txt
+ */
+
+.mod-circolari__elenco,
+.mod-circolari__riquadri {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mod-circolari__voce {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.mod-circolari__voce:last-child {
+  border-bottom: 0;
+}
+
+.mod-circolari__voce .mod-circolari__titolo {
+  flex: 1 1 12rem;
+}
+
+.mod-circolari__data,
+.mod-circolari__meta {
+  font-size: 0.875em;
+  opacity: 0.8;
+}
+
+.mod-circolari__stato {
+  white-space: normal;
+}
+
+/* Le etichette prendono colore e sfondo dal template (classi text-bg-* di Bootstrap 5.2 o
+   successivo). Se il template non le conosce, restano comunque leggibili. */
+.mod-circolari .badge {
+  background-color: #5c6770;
+  color: #fff;
+}
+
+.mod-circolari__azioni {
+  margin: 1rem 0 0;
+}
+
+/* Scorrimento orizzontale: lo fa il browser, senza script. */
+.mod-circolari__scorrimento {
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mod-circolari__scorrimento:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.mod-circolari__riquadri {
+  display: flex;
+  gap: 1rem;
+}
+
+.mod-circolari__riquadro {
+  position: relative;
+  flex: 0 0 min(18rem, 80%);
+  scroll-snap-align: start;
+}
+
+.mod-circolari__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.mod-circolari__titolo-riquadro {
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mod-circolari__scorrimento {
+    scroll-behavior: smooth;
+  }
+}

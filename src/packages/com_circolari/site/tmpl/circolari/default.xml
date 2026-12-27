@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+	<layout title="COM_CIRCOLARI_VISTA_ELENCO_TITOLO" option="COM_CIRCOLARI_VISTA_ELENCO_OPZIONE">
+		<message><![CDATA[COM_CIRCOLARI_VISTA_ELENCO_DESC]]></message>
+	</layout>
+
+	<!-- La categoria finisce nell'indirizzo della voce: 0 vuol dire tutte le categorie. -->
+	<fields name="request">
+		<fieldset name="request">
+			<field
+				name="catid"
+				type="category"
+				label="JCATEGORY"
+				description="COM_CIRCOLARI_VISTA_ELENCO_CATEGORIA_DESC"
+				extension="com_circolari"
+				default="0"
+				filter="integer"
+				>
+				<option value="0">COM_CIRCOLARI_VISTA_ELENCO_TUTTE</option>
+			</field>
+		</fieldset>
+	</fields>
+
+	<fields name="params">
+		<fieldset name="basic" label="COM_CIRCOLARI_VISTA_OPZIONI">
+			<field
+				name="show_description"
+				type="radio"
+				label="COM_CIRCOLARI_VISTA_ELENCO_DESCRIZIONE_LABEL"
+				description="COM_CIRCOLARI_VISTA_ELENCO_DESCRIZIONE_DESC"
+				layout="joomla.form.field.radio.switcher"
+				default="1"
+				filter="integer"
+				>
+				<option value="0">JHIDE</option>
+				<option value="1">JSHOW</option>
+			</field>
+
+			<field
+				name="show_date"
+				type="radio"
+				label="COM_CIRCOLARI_VISTA_ELENCO_DATA_LABEL"
+				layout="joomla.form.field.radio.switcher"
+				default="1"
+				filter="integer"
+				>
+				<option value="0">JHIDE</option>
+				<option value="1">JSHOW</option>
+			</field>
+
+			<field
+				name="show_hits"
+				type="radio"
+				label="COM_CIRCOLARI_VISTA_ELENCO_VISITE_LABEL"
+				description="COM_CIRCOLARI_VISTA_ELENCO_VISITE_DESC"
+				layout="joomla.form.field.radio.switcher"
+				default="0"
+				filter="integer"
+				>
+				<option value="0">JHIDE</option>
+				<option value="1">JSHOW</option>
+			</field>
+
+			<field
+				name="numero"
+				type="number"
+				label="COM_CIRCOLARI_VISTA_ELENCO_NUMERO_LABEL"
+				description="COM_CIRCOLARI_VISTA_ELENCO_NUMERO_DESC"
+				default="0"
+				min="0"
+				max="200"
+				filter="integer"
+			/>
+		</fieldset>
+	</fields>
+</metadata>

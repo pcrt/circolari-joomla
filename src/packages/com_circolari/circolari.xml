@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="component" method="upgrade">
+	<name>com_circolari</name>
+	<author>Eddy Prosperi</author>
+	<creationDate>2026-12</creationDate>
+	<copyright>2025 Eddy Prosperi</copyright>
+	<license>GNU General Public License version 2 or later (GPL-2.0-or-later); see LICENSE.txt</license>
+	<authorEmail>eddy.prosperi@protocollicreativi.it</authorEmail>
+	<authorUrl>https://github.com/pcrt/circolari-joomla</authorUrl>
+	<version>2.0.0</version>
+	<description>COM_CIRCOLARI_XML_DESCRIPTION</description>
+	<namespace path="src">Pcrt\Component\Circolari</namespace>
+
+	<install>
+		<sql>
+			<file driver="mysql" charset="utf8">sql/install.mysql.utf8.sql</file>
+		</sql>
+	</install>
+	<uninstall>
+		<sql>
+			<file driver="mysql" charset="utf8">sql/uninstall.mysql.utf8.sql</file>
+		</sql>
+	</uninstall>
+	<update>
+		<schemas>
+			<schemapath type="mysql">sql/updates/mysql</schemapath>
+		</schemas>
+	</update>
+
+	<!-- Le lingue stanno dentro le cartelle del componente (language/), non in <languages>:
+	     cosi' arrivano anche a chi installa l'italiano dopo, e la disinstallazione le toglie
+	     senza lasciare file nelle cartelle di Joomla. -->
+	<files folder="site">
+		<folder>language</folder>
+		<folder>src</folder>
+		<folder>tmpl</folder>
+	</files>
+
+	<media destination="com_circolari" folder="media">
+		<filename>joomla.asset.json</filename>
+		<folder>css</folder>
+		<folder>js</folder>
+	</media>
+
+	<administration>
+		<menu>COM_CIRCOLARI</menu>
+		<submenu>
+			<menu link="option=com_circolari&amp;view=circolari" view="circolari">COM_CIRCOLARI_MENU_CIRCOLARI</menu>
+			<menu link="option=com_categories&amp;extension=com_circolari" view="categories">COM_CIRCOLARI_MENU_CATEGORIE</menu>
+			<menu link="option=com_circolari&amp;view=firmetipi" view="firmetipi">COM_CIRCOLARI_MENU_FIRMETIPI</menu>
+			<menu link="option=com_circolari&amp;view=reportfirme" view="reportfirme">COM_CIRCOLARI_MENU_REPORTFIRME</menu>
+		</submenu>
+		<files folder="admin">
+			<filename>access.xml</filename>
+			<filename>config.xml</filename>
+			<filename>LICENSE.txt</filename>
+			<folder>forms</folder>
+			<folder>language</folder>
+			<folder>services</folder>
+			<folder>sql</folder>
+			<folder>src</folder>
+			<folder>tmpl</folder>
+		</files>
+	</administration>
+</extension>

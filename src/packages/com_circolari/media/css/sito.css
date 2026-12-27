@@ -1,0 +1,60 @@
+/**
+ * Circolari Online: stili delle pagine del sito.
+ *
+ * Pochi e neutri: l'aspetto lo decide il template. Qui c'e' solo cio' che serve perche'
+ * elenco, circolare e modulo si leggano bene con qualunque template.
+ *
+ * @copyright  2025 Eddy Prosperi
+ * @license    GNU General Public License version 2 or later; see LICENSE.txt
+ */
+
+.com-circolari-circolare__immagine {
+  margin: 0 0 1.5rem;
+}
+
+.com-circolari-circolare__immagine img,
+.com-circolari-circolare__testo img {
+  max-width: 100%;
+  height: auto;
+}
+
+.com-circolari-circolare__data {
+  margin-bottom: 0.5rem;
+}
+
+.com-circolari-allegati__voce {
+  margin-bottom: 0.35rem;
+}
+
+.com-circolari-elenco__tabella .badge {
+  margin-inline-start: 0.25rem;
+  white-space: normal;
+}
+
+/* Le etichette prendono colore e sfondo dal template (classi text-bg-* di Bootstrap 5.2 o
+   successivo). Se il template non le conosce, restano comunque leggibili. */
+.com-circolari-elenco .badge,
+.com-circolari-circolare .badge,
+.com-circolari-modulo .badge {
+  background-color: #5c6770;
+  color: #fff;
+}
+
+.com-circolari-modulo__sezione {
+  margin-bottom: 2rem;
+}
+
+.com-circolari-modulo__anteprima {
+  max-width: 8rem;
+  height: auto;
+}
+
+/* Bootstrap fa galleggiare le <legend>: dentro la riga di un allegato deve restare un titolo. */
+.com-circolari-modulo__riga > legend {
+  float: none;
+  width: auto;
+}
+
+.com-circolari-modulo__anteprima-pulsanti .badge {
+  margin-inline-end: 0.25rem;
+}

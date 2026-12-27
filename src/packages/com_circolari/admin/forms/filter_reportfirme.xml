@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<form>
+	<fields name="filter">
+		<field
+			name="search"
+			type="text"
+			label="COM_CIRCOLARI_FILTER_CERCA_LABEL"
+			description="COM_CIRCOLARI_FILTER_CERCA_FIRME_DESC"
+			hint="JSEARCH_FILTER"
+			inputmode="search"
+		/>
+
+		<field
+			name="circolare_id"
+			type="sql"
+			label="COM_CIRCOLARI_REPORT_CIRCOLARE"
+			header="COM_CIRCOLARI_OPTION_TUTTE_LE_CIRCOLARI"
+			query="SELECT id AS value, title AS text FROM #__circolari ORDER BY title ASC"
+			key_field="value"
+			value_field="text"
+			class="js-select-submit-on-change"
+		/>
+
+		<field
+			name="scelta"
+			type="sql"
+			label="COM_CIRCOLARI_REPORT_SCELTA"
+			header="COM_CIRCOLARI_OPTION_TUTTE_LE_SCELTE"
+			query="SELECT DISTINCT COALESCE(f.firma_label, b.label) AS value FROM #__circolari_firme AS f LEFT JOIN #__circolari_firmetipi_bottoni AS b ON b.id = f.firmatipo_bottone_id WHERE COALESCE(f.firma_label, b.label) IS NOT NULL ORDER BY value ASC"
+			key_field="value"
+			value_field="value"
+			class="js-select-submit-on-change"
+		/>
+
+		<field
+			name="date_from"
+			type="calendar"
+			label="COM_CIRCOLARI_FILTER_DAL_LABEL"
+			hint="COM_CIRCOLARI_FILTER_DAL_LABEL"
+			format="%Y-%m-%d"
+			filter="string"
+		/>
+
+		<field
+			name="date_to"
+			type="calendar"
+			label="COM_CIRCOLARI_FILTER_AL_LABEL"
+			hint="COM_CIRCOLARI_FILTER_AL_LABEL"
+			format="%Y-%m-%d"
+			filter="string"
+		/>
+	</fields>
+
+	<fields name="list">
+		<field
+			name="fullordering"
+			type="list"
+			label="JGLOBAL_SORT_BY"
+			class="js-select-submit-on-change"
+			default="f.data_firma DESC"
+			validate="options"
+			>
+			<option value="">JGLOBAL_SORT_BY</option>
+			<option value="f.data_firma ASC">JDATE_ASC</option>
+			<option value="f.data_firma DESC">JDATE_DESC</option>
+			<option value="u.name ASC">COM_CIRCOLARI_ORDINA_NOME_ASC</option>
+			<option value="u.name DESC">COM_CIRCOLARI_ORDINA_NOME_DESC</option>
+			<option value="c.title ASC">JGLOBAL_TITLE_ASC</option>
+			<option value="c.title DESC">JGLOBAL_TITLE_DESC</option>
+		</field>
+
+		<field
+			name="limit"
+			type="limitbox"
+			label="JGLOBAL_LIST_LIMIT"
+			class="js-select-submit-on-change"
+			default="25"
+		/>
+	</fields>
+</form>

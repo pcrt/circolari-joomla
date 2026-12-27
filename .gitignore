@@ -1,0 +1,45 @@
+# .gitignore di Circolari Online
+#
+# Il repository contiene solo il prodotto (src/) e gli strumenti per costruirlo e provarlo
+# (bin/, updateserver/). Non contiene un Joomla: i siti di prova vivono fuori da qui
+# (vedi bin/dev-crea-ambiente.sh). Le voci sotto sono una difesa in piu', non la regola.
+
+# --- Pacchetti costruiti: vanno nelle Release, non nel repository ---
+/dist/
+/build/
+
+# --- Segreti e configurazione locale: mai nel repository ---
+configuration.php
+.env
+.env.*
+*.local.php
+.credenziali-locali
+.utenti-di-prova
+
+# --- Dati veri di un sito: mai nel repository ---
+# Un dump o una copia delle cartelle di un sito porta con se' nomi, indirizzi e prefisso
+# delle tabelle. Qui dentro non devono entrare nemmeno per sbaglio.
+*.sql.gz
+*.dump
+/images/
+/tmp/
+/cache/
+
+# --- Ambiente di sviluppo ---
+.ddev/
+.idea/
+.vscode/
+*.code-workspace
+node_modules/
+
+# --- Log ---
+*.log
+logs/
+
+# --- File di sistema e di editor ---
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+*.bak

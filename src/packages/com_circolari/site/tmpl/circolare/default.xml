@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+	<layout title="COM_CIRCOLARI_VISTA_CIRCOLARE_TITOLO" option="COM_CIRCOLARI_VISTA_CIRCOLARE_OPZIONE">
+		<message><![CDATA[COM_CIRCOLARI_VISTA_CIRCOLARE_DESC]]></message>
+	</layout>
+
+	<fields name="request">
+		<fieldset name="request">
+			<field
+				name="id"
+				type="sql"
+				label="COM_CIRCOLARI_VISTA_CIRCOLARE_SCELTA_LABEL"
+				query="SELECT id AS value, title AS text FROM #__circolari WHERE state IN (0, 1) ORDER BY id DESC"
+				key_field="value"
+				value_field="text"
+				header="COM_CIRCOLARI_VISTA_CIRCOLARE_SCELTA_VUOTA"
+				layout="joomla.form.field.list-fancy-select"
+				required="true"
+			/>
+		</fieldset>
+	</fields>
+</metadata>

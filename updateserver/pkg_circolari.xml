@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	Server degli aggiornamenti di Circolari Online.
+
+	Joomla legge questo file (lo indica il manifest del pacchetto, src/pkg_circolari.xml) e
+	propone l'aggiornamento quando trova una versione successiva a quella installata.
+
+	A ogni rilascio si aggiunge IN CIMA un blocco <update> con la versione e l'indirizzo del
+	pacchetto pubblicato fra le Release. I blocchi vecchi restano: chi e' rimasto indietro
+	deve poter vedere da dove ripartire.
+
+	<client>site</client> non e' un dettaglio: senza, Joomla cerca l'estensione fra quelle
+	dell'amministrazione, non trova il pacchetto e non propone mai l'aggiornamento.
+-->
+<updates>
+	<update>
+		<name>Circolari Online</name>
+		<description>Circolari per scuole ed enti: allegati, destinatari per gruppo, firma, avviso via email</description>
+		<element>pkg_circolari</element>
+		<type>package</type>
+		<client>site</client>
+		<version>2.0.0</version>
+		<infourl title="Circolari Online">https://github.com/pcrt/circolari-joomla/releases/tag/v2.0.0</infourl>
+		<downloads>
+			<downloadurl type="full" format="zip">https://github.com/pcrt/circolari-joomla/releases/download/v2.0.0/pkg_circolari-2.0.0.zip</downloadurl>
+		</downloads>
+		<tags>
+			<tag>stable</tag>
+		</tags>
+		<maintainer>Eddy Prosperi</maintainer>
+		<maintainerurl>https://github.com/pcrt/circolari-joomla</maintainerurl>
+		<targetplatform name="joomla" version="(5\.[4-9]|6\.[0-9]+)"/>
+		<php_minimum>8.3</php_minimum>
+		<supported_databases mysql="8.0.13" mariadb="10.4"/>
+	</update>
+</updates>
