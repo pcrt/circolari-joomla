@@ -160,9 +160,23 @@ class Notifier
 
         return [
             // Un a capo nell'oggetto spezzerebbe l'intestazione del messaggio.
-            MailHelper::cleanSubject(strtr($oggetto, $segnaposto + ['{NOME}' => ''])),
-            strtr($testo, $segnaposto),
+            MailHelper::cleanSubject(self::riempi($oggetto, $segnaposto + ['{NOME}' => ''])),
+            self::riempi($testo, $segnaposto),
         ];
+    }
+
+    /**
+     * Mette i valori al posto dei segnaposto, in un solo passaggio: un valore che contenesse
+     * a sua volta un segnaposto (un titolo con dentro «{LINK}») resta scritto com'e'.
+     *
+     * @param   string                 $modello  Il testo con i segnaposto
+     * @param   array<string, string>  $valori   Segnaposto e valore
+     *
+     * @return  string
+     */
+    private static function riempi(string $modello, array $valori): string
+    {
+        return strtr($modello, $valori);
     }
 
     /**

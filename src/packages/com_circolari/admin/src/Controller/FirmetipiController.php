@@ -44,7 +44,8 @@ class FirmetipiController extends AdminController
     {
         $this->checkToken();
 
-        $ids = ArrayHelper::toInteger((array) $this->input->post->get('cid', [], 'array'));
+        $input = $this->input;
+        $ids   = ArrayHelper::toInteger((array) $input->post->get('cid', [], 'array'));
 
         try {
             if (empty($ids)) {

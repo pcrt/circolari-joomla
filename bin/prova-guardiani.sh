@@ -20,6 +20,8 @@
 #   sintassi    un file PHP che non si legge
 #   cartella    una cartella nuova nel componente che nessun manifest installa
 #               (Joomla la ignorerebbe in silenzio: e' il guasto che costa di piu')
+#   voce        una cartella dichiarata come file nel manifest del pacchetto (Joomla la
+#               installa lo stesso, la vetrina delle estensioni la respinge)
 #   versione    un manifest con un numero di versione diverso dagli altri
 #   scheda      publiccode.yml rimasto a un'altra versione
 #   novita      CHANGELOG.md senza il titolo della versione
@@ -111,6 +113,11 @@ guasto_cartella() {
 	file_in_regola > "$ADMIN/layouts/prova.php"
 }
 
+guasto_voce() {
+	sed 's:<folder type="module"\(.*\)</folder>:<file type="module"\1</file>:' src/pkg_circolari.xml > manifest.nuovo
+	mv manifest.nuovo src/pkg_circolari.xml
+}
+
 guasto_versione() {
 	local manifest="src/packages/mod_circolari/mod_circolari.xml"
 	sed 's:<version>.*</version>:<version>9.9.9</version>:' "$manifest" > manifest.nuovo
@@ -164,6 +171,7 @@ echo "▸ Prova dei guardiani"
 prova intatta   riesce   ""                                                    nessun_guasto
 prova sintassi  si-ferma "sintassi PHP non valida"                             guasto_sintassi
 prova cartella  si-ferma "\[C\] nel pacchetto ma NESSUN manifest lo installa"  guasto_cartella
+prova voce      si-ferma "\[B\] il pacchetto dichiara «mod_circolari» con <file>" guasto_voce
 prova versione  si-ferma "\[V\] i manifest non hanno la stessa versione"       guasto_versione
 prova scheda    si-ferma "\[V\] publiccode.yml non parla della versione"        guasto_scheda
 prova novita    si-ferma "\[V\] CHANGELOG.md non parla della versione"          guasto_novita

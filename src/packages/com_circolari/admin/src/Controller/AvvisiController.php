@@ -122,7 +122,8 @@ class AvvisiController extends BaseController
      */
     private function selezionati(): array
     {
-        $numeri = array_map('intval', (array) $this->input->post->get('cid', [], 'array'));
+        $input  = $this->input;
+        $numeri = array_map('intval', (array) $input->post->get('cid', [], 'array'));
 
         return array_values(array_filter($numeri, static fn (int $numero): bool => $numero > 0));
     }

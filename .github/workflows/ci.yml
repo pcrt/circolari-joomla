@@ -8,7 +8,8 @@
 #                 guardiani stessi (bin/prova-guardiani.sh)
 #   4. analisi    analisi statica con PHPStan, contro il codice di Joomla 5.4 e di Joomla 6
 #   5. scheda     publiccode.yml, la scheda per il catalogo del software pubblico, passa il
-#                 validatore ufficiale di Developers Italia
+#                 validatore ufficiale di Developers Italia (senza rete; con la rete quando
+#                 la CI si lancia a mano, prima di un rilascio)
 #
 # PERCHE' L'ANALISI STATICA
 # Il controllo di sintassi non vede una variabile rimasta senza valore ne' un metodo che
@@ -29,6 +30,8 @@ name: CI
 on:
   push:
   pull_request:
+  # A mano, dalla pagina Actions: in piu' controlla la scheda anche con la rete (vedi in fondo).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -42,7 +45,7 @@ jobs:
       matrix:
         php: ["8.3", "8.4", "8.5"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Prepara PHP ${{ matrix.php }}
         uses: shivammathur/setup-php@v2
@@ -68,7 +71,7 @@ jobs:
     name: XML ben formato
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Prepara PHP
         uses: shivammathur/setup-php@v2
@@ -103,7 +106,7 @@ jobs:
     name: Il pacchetto si costruisce ed è completo
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Prepara PHP
         uses: shivammathur/setup-php@v2
@@ -116,7 +119,7 @@ jobs:
 
       # Serve a guardarlo quando qualcosa non torna, senza doverlo ricostruire.
       - name: Conserva il pacchetto
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pkg_circolari
           path: dist/*.zip
@@ -140,7 +143,7 @@ jobs:
           - joomla: "6"
             php: "8.4"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Prepara PHP ${{ matrix.php }} e PHPStan
         uses: shivammathur/setup-php@v2
@@ -169,7 +172,7 @@ jobs:
     name: La scheda publiccode.yml è valida
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Il validatore ufficiale: lo stesso controllo che fa il catalogo prima di pubblicare
       # la scheda. Senza rete: guarda la scheda e i file che cita (le schermate), non che
@@ -179,3 +182,12 @@ jobs:
         with:
           publiccode: publiccode.yml
           no-network: true
+
+      # Solo quando la CI si lancia a mano: lo stesso controllo, questa volta con la rete,
+      # cioe' come lo fa il catalogo. Si lancia prima di un rilascio, a repository pubblico:
+      # ogni indirizzo scritto nella scheda deve rispondere.
+      - name: Controlla publiccode.yml anche con la rete
+        if: github.event_name == 'workflow_dispatch'
+        uses: italia/publiccode-parser-action@v1
+        with:
+          publiccode: publiccode.yml

@@ -48,7 +48,8 @@ class CircolareController extends FormController
     {
         // «Avvisa i destinatari» non e' un dato della circolare: il modulo lo scarta prima
         // del salvataggio, quindi si legge dalla richiesta.
-        $richiesta = $this->input->post->get('jform', [], 'array');
+        $input     = $this->input;
+        $richiesta = $input->post->get('jform', [], 'array');
 
         if ((int) ($richiesta['notify'] ?? 0) !== 1) {
             return;

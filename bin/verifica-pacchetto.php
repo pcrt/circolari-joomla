@@ -182,8 +182,16 @@ function sezione(?SimpleXMLElement $sezione, string $radiceEstensione, string $l
             continue;
         }
 
-        if (!file_exists(rtrim($lavoro . '/' . $base, '/') . '/' . $nome)) {
+        $percorso = rtrim($lavoro . '/' . $base, '/') . '/' . $nome;
+
+        if (!file_exists($percorso)) {
             $errori[] = "[B] {$etichetta} dichiara «{$nome}» ma nel pacchetto non c'e'";
+        } elseif (($voce->getName() === 'folder') !== is_dir($percorso)) {
+            // Joomla installa lo stesso. Ma JED Checker, lo strumento con cui la vetrina delle
+            // estensioni Joomla guarda un pacchetto prima di accettarlo, lo segna come errore:
+            // una cartella si dichiara con <folder>, un file con le altre voci.
+            $errori[] = "[B] {$etichetta} dichiara «{$nome}» con <{$voce->getName()}>, ma e' "
+                . (is_dir($percorso) ? 'una cartella: va dichiarata con <folder>' : 'un file: <folder> e\' per le cartelle');
         }
 
         // <language tag="it-IT">it-IT/pkg_circolari.sys.ini</language>: sotto la base, il

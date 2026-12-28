@@ -86,7 +86,7 @@ repository.
 | Comando | Che cosa prova | Che cosa serve |
 |---|---|---|
 | `bash bin/build.sh` | sintassi, i due guardiani, il limite di peso | PHP o Docker |
-| `bash bin/prova-guardiani.sh` | i guardiani stessi: undici copie del repository, dieci con un guasto che il build deve fermare | PHP o Docker |
+| `bash bin/prova-guardiani.sh` | i guardiani stessi: dodici copie del repository, undici con un guasto che il build deve fermare | PHP o Docker |
 | `PHPSTAN=/percorso/phpstan.phar bash bin/dev-analisi.sh entrambi` | analisi statica contro Joomla 5.4 e Joomla 6 | Docker e `phpstan.phar` |
 | `bash bin/dev-prova-installazione.sh entrambi` | installazione, aggiornamento, disinstallazione, rifiuti, permessi, sul pacchetto installato | i due siti di prova |
 
@@ -123,6 +123,13 @@ codice; un'esclusione nuova si aggiunge solo con il motivo.
   schema non cambia.
 - **L'utente corrente.** Ogni oggetto di Joomla creato fuori da un controller (una tabella,
   un modello) riceve l'utente con `setCurrentUser()`: Joomla 7 non lo ricaverà più da solo.
+- **La richiesta nei controller** si legge da una variabile locale (`$input = $this->input;`
+  e poi `$input->getInt('id')`), non scrivendo `$this->input->` a ogni riga. La proprietà
+  del controller non è deprecata, ma JED Checker segnala ogni `->input->` perché non la
+  distingue da quella dell'applicazione (`$app->input`), che lo è.
+- **Nei manifest** una cartella si dichiara con `<folder>` e un file con `<file>` o
+  `<filename>`, anche nel manifest del pacchetto. Una voce di menu con `link` non ha anche
+  `view`. Il build controlla la prima cosa, JED Checker tutte e due.
 
 ## Le lingue
 
@@ -183,13 +190,40 @@ posti: vanno cambiati insieme.
    parlino della stessa versione.
 5. Costruire il pacchetto con l'elenco riservato obbligatorio:
    `CIRCOLARI_RISERVATE_OBBLIGATORIE=1 bash bin/build.sh`.
-6. Le quattro prove, più i collaudi sul pacchetto installato.
+6. Le quattro prove, più i collaudi sul pacchetto installato e JED Checker (vedi sotto).
 7. Scrivere nel blocco del punto 4 l'impronta SHA-256 dello zip costruito al punto 5
-   (`<sha256>`). Il file degli aggiornamenti non viaggia nello zip, quindi l'impronta non
-   cambia.
+   (`<sha256>`, subito dopo `</downloads>`). Il file degli aggiornamenti non viaggia nello
+   zip, quindi l'impronta non cambia. Poi provare l'aggiornamento su un sito di prova (vedi
+   sotto).
 8. Pubblicare la Release con quello stesso zip, senza ricostruirlo. Un file pubblicato non
    si sostituisce più: l'impronta non corrisponderebbe e Joomla rifiuterebbe
    l'aggiornamento. Per correggere si pubblica una versione nuova.
+9. Lanciare la CI a mano (pagina Actions, «Run workflow»): così `publiccode.yml` passa il
+   validatore anche con la rete, cioè con ogni indirizzo che deve rispondere. È il controllo
+   che fa il catalogo di Developers Italia.
+
+**JED Checker** è lo strumento con cui la vetrina delle estensioni Joomla (JED) guarda un
+pacchetto prima di accettarlo. È un componente: si scarica dalle Release di
+`joomla-extensions/jedchecker` su GitHub, si installa su un sito di prova, gli si carica lo
+zip e si preme «Check». Il pacchetto deve passare senza errori. Resta un solo avviso, atteso:
+la regola sulle codifiche segnala `base64_encode` in `RouteHelper::accesso()`. È l'indirizzo
+di ritorno per la pagina di accesso, che Joomla vuole scritto così; non è codice nascosto.
+Un rilievo nuovo si corregge nel codice, come quelli dell'analisi statica.
+
+**L'aggiornamento attraverso il file degli aggiornamenti** è la strada che fa ogni sito dalla
+seconda versione in poi: Joomla legge l'indirizzo scritto nel manifest del pacchetto, scarica
+`updateserver/pkg_circolari.xml`, decide se la versione fa per lui, scarica lo zip, ne
+confronta l'impronta e lo installa. Va provata prima di pubblicare, su un sito di prova con la
+versione precedente che legga una copia del file: Joomla deve proporre la versione nuova e
+installarla senza avvertimenti, lasciando i dati come sono. Tre cose da sapere:
+
+- con un'impronta diversa da quella dello zip Joomla rifiuta l'aggiornamento su ogni sito;
+  senza impronta lo installa, ma avverte l'amministratore;
+- il nome del pacchetto (`<element>`), il tipo e la versione di Joomla richiesta devono essere
+  giusti: se uno è sbagliato Joomla non propone niente, e non dice perché;
+- l'indirizzo del file sta nel manifest del pacchetto, e Joomla lo ricopia nel sito a ogni
+  installazione e a ogni aggiornamento. Chi ha una versione installata continua a leggere
+  l'indirizzo scritto in quella: il file deve restare dov'è.
 
 ## Licenza dei contributi
 

@@ -23,10 +23,10 @@
 	     Joomla riconosce il tipo di cio' che si installa dal primo manifest che trova fino
 	     a un livello di profondita', e con i quattro pezzi in cima lo chiamerebbe «componente». -->
 	<files folder="packages">
-		<file type="component" id="com_circolari">com_circolari</file>
-		<file type="module" id="mod_circolari" client="site">mod_circolari</file>
-		<file type="plugin" id="circolari" group="finder">plg_finder_circolari</file>
-		<file type="plugin" id="circolari" group="task">plg_task_circolari</file>
+		<folder type="component" id="com_circolari">com_circolari</folder>
+		<folder type="module" id="mod_circolari" client="site">mod_circolari</folder>
+		<folder type="plugin" id="circolari" group="finder">plg_finder_circolari</folder>
+		<folder type="plugin" id="circolari" group="task">plg_task_circolari</folder>
 	</files>
 
 	<!-- Un pacchetto non ha una cartella sua sul sito: nome e descrizione possono stare

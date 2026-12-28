@@ -100,8 +100,9 @@ class CircolareController extends FormController
         $this->checkToken();
         $this->lingueDelModulo();
 
-        $id         = $this->input->getInt('id', 0);
-        $dati       = (array) $this->input->post->get('jform', [], 'array');
+        $input      = $this->input;
+        $id         = $input->getInt('id', 0);
+        $dati       = (array) $input->post->get('jform', [], 'array');
         $dati['id'] = $id;
 
         // Chi non puo' salvare viene respinto dal controller del core, con il suo messaggio.
@@ -133,7 +134,7 @@ class CircolareController extends FormController
         $file = new Caricamenti();
 
         try {
-            $esito = $file->prepara($this->input, $copertina, $allegati);
+            $esito = $file->prepara($input, $copertina, $allegati);
         } catch (\RuntimeException $errore) {
             return $this->tornaAlModulo($form, $id, $dati, $errore->getMessage());
         }
@@ -145,7 +146,7 @@ class CircolareController extends FormController
         if ($modello->validate($form, $completi) === false) {
             // Il modulo non e' valido: lo dice a chi compila il controller del core, che
             // ripete il controllo sui dati di prima. Nessun file e' stato scritto.
-            $this->input->post->set('jform', $dati);
+            $input->post->set('jform', $dati);
 
             return parent::save($key, $urlVar);
         }
@@ -158,7 +159,7 @@ class CircolareController extends FormController
             return $this->tornaAlModulo($form, $id, $dati, $errore->getMessage());
         }
 
-        $this->input->post->set('jform', $completi);
+        $input->post->set('jform', $completi);
 
         if (!parent::save($key, $urlVar)) {
             // La circolare non e' stata salvata: i file appena caricati non servono a nessuno.
@@ -201,7 +202,8 @@ class CircolareController extends FormController
 
         // «Invia l'avviso» non e' un dato della circolare: il modulo lo scarta prima del
         // salvataggio, quindi si legge dalla richiesta.
-        $richiesta = (array) $this->input->post->get('jform', [], 'array');
+        $input     = $this->input;
+        $richiesta = (array) $input->post->get('jform', [], 'array');
 
         if ($this->salvata <= 0 || (int) ($richiesta['notify'] ?? 0) !== 1) {
             return;
@@ -219,7 +221,8 @@ class CircolareController extends FormController
      */
     public function cancel($key = null)
     {
-        $id    = $this->input->getInt('id', 0);
+        $input = $this->input;
+        $id    = $input->getInt('id', 0);
         $esito = parent::cancel($key);
 
         $this->setRedirect(Route::_($id > 0 ? RouteHelper::circolare($id) : RouteHelper::elenco(), false));
@@ -239,8 +242,9 @@ class CircolareController extends FormController
     {
         $this->checkToken();
 
-        $id       = $this->input->post->getInt('id', 0);
-        $pulsante = $this->input->post->getInt('pulsante', 0);
+        $input    = $this->input;
+        $id       = $input->post->getInt('id', 0);
+        $pulsante = $input->post->getInt('pulsante', 0);
         $pagina   = Route::_(RouteHelper::circolare($id), false);
 
         if ($this->app->getIdentity()->guest) {
@@ -286,7 +290,8 @@ class CircolareController extends FormController
 
         $this->lingueDelModulo();
 
-        $id = $this->input->getInt('id', 0);
+        $input = $this->input;
+        $id    = $input->getInt('id', 0);
 
         /** @var \Pcrt\Component\Circolari\Site\Model\CircolareModel $modello */
         $modello = $this->getModel('Circolare', 'Site', ['ignore_request' => true]);
@@ -333,7 +338,8 @@ class CircolareController extends FormController
     {
         $this->checkToken();
 
-        $id = $this->input->post->getInt('id', 0);
+        $input = $this->input;
+        $id    = $input->post->getInt('id', 0);
 
         /** @var \Pcrt\Component\Circolari\Site\Model\CircolareModel $modello */
         $modello = $this->getModel('Circolare', 'Site', ['ignore_request' => true]);

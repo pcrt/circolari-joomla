@@ -29,8 +29,9 @@ class DisplayController extends BaseController
 
     public function display($cachable = false, $urlparams = [])
     {
-        $vista = $this->input->getCmd('view', $this->default_view);
-        $id    = $this->input->getInt('id', 0);
+        $input = $this->input;
+        $vista = $input->getCmd('view', $this->default_view);
+        $id    = $input->getInt('id', 0);
 
         if (!\in_array($vista, ['circolari', 'circolare', 'form'], true)) {
             $vista = $this->default_view;
@@ -49,11 +50,11 @@ class DisplayController extends BaseController
                 throw new \Exception(Text::sprintf('JLIB_APPLICATION_ERROR_UNHELD_ID', $id), 403);
             }
 
-            $this->input->set('layout', 'edit');
+            $input->set('layout', 'edit');
             $this->avvisaSeInvioScartato();
         }
 
-        $this->input->set('view', $vista);
+        $input->set('view', $vista);
 
         // Le pagine cambiano con l'utente (firma, modifica): non si conservano in cache.
         return parent::display(false, []);
@@ -70,12 +71,13 @@ class DisplayController extends BaseController
     private function avvisaSeInvioScartato(): void
     {
         $limite = OpzioniHelper::invioMassimo();
+        $input  = $this->input;
 
         if (
             $limite <= 0
-            || $this->input->getMethod() !== 'POST'
-            || $this->input->post->count() > 0
-            || $this->input->server->getInt('CONTENT_LENGTH', 0) <= $limite
+            || $input->getMethod() !== 'POST'
+            || $input->post->count() > 0
+            || $input->server->getInt('CONTENT_LENGTH', 0) <= $limite
         ) {
             return;
         }

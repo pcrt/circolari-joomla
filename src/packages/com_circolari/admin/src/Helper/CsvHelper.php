@@ -65,9 +65,9 @@ abstract class CsvHelper
 
         $uscita = fopen('php://output', 'w');
 
-        // Il segno che dice a Excel che il file e' in UTF-8: senza, le lettere accentate
-        // dei nomi escono sbagliate.
-        fwrite($uscita, "\xEF\xBB\xBF");
+        // Il segno che dice a Excel che il file e' in UTF-8 (il carattere U+FEFF in testa):
+        // senza, le lettere accentate dei nomi escono sbagliate.
+        fwrite($uscita, "\u{FEFF}");
 
         // Il punto e virgola e' il separatore che i fogli di calcolo in italiano si aspettano.
         fputcsv($uscita, $intestazioni, ';', '"', '');

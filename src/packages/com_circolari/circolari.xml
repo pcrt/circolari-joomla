@@ -45,11 +45,11 @@
 	<administration>
 		<menu>COM_CIRCOLARI</menu>
 		<submenu>
-			<menu link="option=com_circolari&amp;view=circolari" view="circolari">COM_CIRCOLARI_MENU_CIRCOLARI</menu>
-			<menu link="option=com_categories&amp;extension=com_circolari" view="categories">COM_CIRCOLARI_MENU_CATEGORIE</menu>
-			<menu link="option=com_circolari&amp;view=firmetipi" view="firmetipi">COM_CIRCOLARI_MENU_FIRMETIPI</menu>
-			<menu link="option=com_circolari&amp;view=reportfirme" view="reportfirme">COM_CIRCOLARI_MENU_REPORTFIRME</menu>
-			<menu link="option=com_circolari&amp;view=avvisi" view="avvisi">COM_CIRCOLARI_MENU_AVVISI</menu>
+			<menu link="option=com_circolari&amp;view=circolari">COM_CIRCOLARI_MENU_CIRCOLARI</menu>
+			<menu link="option=com_categories&amp;extension=com_circolari">COM_CIRCOLARI_MENU_CATEGORIE</menu>
+			<menu link="option=com_circolari&amp;view=firmetipi">COM_CIRCOLARI_MENU_FIRMETIPI</menu>
+			<menu link="option=com_circolari&amp;view=reportfirme">COM_CIRCOLARI_MENU_REPORTFIRME</menu>
+			<menu link="option=com_circolari&amp;view=avvisi">COM_CIRCOLARI_MENU_AVVISI</menu>
 		</submenu>
 		<files folder="admin">
 			<filename>access.xml</filename>
