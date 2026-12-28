@@ -26,6 +26,9 @@
 #   scheda      publiccode.yml rimasto a un'altra versione
 #   novita      CHANGELOG.md senza il titolo della versione
 #   aggiorna    il server degli aggiornamenti rimasto a un'altra versione
+#   impronta    nel server degli aggiornamenti, un'impronta che non e' quella dello zip
+#               (Joomla rifiuterebbe l'aggiornamento su ogni sito); il build si ferma
+#               quando gli si chiede di pretenderla, come si fa il giorno del rilascio
 #   licenza     un file PHP senza l'avviso di licenza
 #   lingua      un testo che c'e' in italiano e non in inglese
 #   indirizzo   un indirizzo email che non e' fra quelli ammessi
@@ -60,15 +63,19 @@ copia_del_repository() {
 	done
 }
 
-# prova <nome> <atteso: riesce|si-ferma> <testo che deve comparire, o vuoto> <guasto>
-# Il guasto e' una funzione, eseguita dentro la copia.
+# prova <nome> <atteso: riesce|si-ferma> <testo che deve comparire, o vuoto> <guasto> [impronta]
+# Il guasto e' una funzione, eseguita dentro la copia. Con «impronta» come quinta parola il
+# build pretende che lo zip abbia l'impronta scritta nel file degli aggiornamenti; negli
+# altri casi no, qualunque cosa dica l'ambiente di chi lancia la prova.
 prova() {
-	local nome="$1" atteso="$2" motivo="$3" guasto="$4"
+	local nome="$1" atteso="$2" motivo="$3" guasto="$4" pretesa=0
 	local copia="$BANCO/$nome" uscita esito=0
+
+	[ "${5:-}" = "impronta" ] && pretesa=1
 
 	copia_del_repository "$copia"
 	(cd "$copia" && "$guasto")
-	uscita="$(bash "$copia/bin/build.sh" 2>&1)" || esito=$?
+	uscita="$(CIRCOLARI_IMPRONTA_OBBLIGATORIA="$pretesa" bash "$copia/bin/build.sh" 2>&1)" || esito=$?
 
 	if [ "$atteso" = "riesce" ]; then
 		if [ "$esito" -eq 0 ]; then
@@ -146,6 +153,20 @@ guasto_aggiorna() {
 	mv aggiorna.nuovo "$file"
 }
 
+# Un'impronta che non e' quella dello zip, nel blocco della versione che si costruisce (il
+# primo). Che un'impronta ci sia gia' o no, il guasto ne lascia una sola, sbagliata. Conta
+# i blocchi dalle righe che cominciano con <update>: il commento in testa al file lo nomina.
+guasto_impronta() {
+	local file="updateserver/pkg_circolari.xml"
+	awk '
+		/^[[:space:]]*<update>/ { blocco++ }
+		blocco == 1 && /<sha256>/ { next }
+		{ print }
+		blocco == 1 && /<\/downloads>/ { printf "\t\t<sha256>%064d</sha256>\n", 0 }
+	' "$file" > aggiorna.nuovo
+	mv aggiorna.nuovo "$file"
+}
+
 guasto_licenza() {
 	printf "<?php\n\ndefined('_JEXEC') or die;\n" > "$ADMIN/src/Helper/SenzaLicenza.php"
 }
@@ -176,6 +197,7 @@ prova versione  si-ferma "\[V\] i manifest non hanno la stessa versione"       g
 prova scheda    si-ferma "\[V\] publiccode.yml non parla della versione"        guasto_scheda
 prova novita    si-ferma "\[V\] CHANGELOG.md non parla della versione"          guasto_novita
 prova aggiorna  si-ferma "\[V\] updateserver/pkg_circolari.xml non parla"       guasto_aggiorna
+prova impronta  si-ferma "\[S\] l'impronta scritta in updateserver"              guasto_impronta impronta
 prova licenza   si-ferma "\[L\] manca l'avviso di licenza"                     guasto_licenza
 prova lingua    si-ferma "\[I\] COM_CIRCOLARI_CHIAVE_DI_PROVA"                 guasto_lingua
 prova indirizzo si-ferma "indirizzo email non ammesso"                         guasto_indirizzo

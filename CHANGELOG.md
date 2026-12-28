@@ -8,7 +8,7 @@ le correzioni.
 
 ## 2.0.0
 
-Prima versione pubblica. La data si scrive qui al momento del rilascio.
+Prima versione pubblica, rilasciata il 28 dicembre 2026.
 
 Le versioni precedenti alla 2.0.0 non sono mai state pubblicate.
 

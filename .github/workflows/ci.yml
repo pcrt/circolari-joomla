@@ -114,7 +114,13 @@ jobs:
           php-version: "8.3"
           coverage: none
 
+      # Lanciata a mano, cioe' il giorno del rilascio, la CI pretende che lo zip abbia
+      # l'impronta scritta nel file degli aggiornamenti: e' la prova, su un altro computer,
+      # che il pacchetto pubblicato si ricostruisce dal sorgente. Negli altri casi il build
+      # dice se coincidono e va avanti: dopo un rilascio il sorgente riprende a cambiare.
       - name: Costruisci il pacchetto con i guardiani
+        env:
+          CIRCOLARI_IMPRONTA_OBBLIGATORIA: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
         run: bash bin/build.sh
 
       # Serve a guardarlo quando qualcosa non torna, senza doverlo ricostruire.

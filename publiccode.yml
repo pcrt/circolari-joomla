@@ -10,6 +10,7 @@ publiccodeYmlVersion: "0"
 name: Circolari Online
 url: "https://github.com/pcrt/circolari-joomla"
 softwareVersion: "2.0.0"
+releaseDate: "2026-12-28"
 
 platforms:
   - web

@@ -85,8 +85,8 @@ repository.
 
 | Comando | Che cosa prova | Che cosa serve |
 |---|---|---|
-| `bash bin/build.sh` | sintassi, i due guardiani, il limite di peso | PHP o Docker |
-| `bash bin/prova-guardiani.sh` | i guardiani stessi: dodici copie del repository, undici con un guasto che il build deve fermare | PHP o Docker |
+| `bash bin/build.sh` | sintassi, i due guardiani, il limite di peso; stampa l'impronta dello zip e la confronta con quella del file degli aggiornamenti | PHP o Docker |
+| `bash bin/prova-guardiani.sh` | i guardiani stessi: tredici copie del repository, dodici con un guasto che il build deve fermare | PHP o Docker |
 | `PHPSTAN=/percorso/phpstan.phar bash bin/dev-analisi.sh entrambi` | analisi statica contro Joomla 5.4 e Joomla 6 | Docker e `phpstan.phar` |
 | `bash bin/dev-prova-installazione.sh entrambi` | installazione, aggiornamento, disinstallazione, rifiuti, permessi, sul pacchetto installato | i due siti di prova |
 
@@ -189,18 +189,23 @@ posti: vanno cambiati insieme.
    l'indirizzo del file fra le Release. Il build controlla che i manifest e questi tre file
    parlino della stessa versione.
 5. Costruire il pacchetto con l'elenco riservato obbligatorio:
-   `CIRCOLARI_RISERVATE_OBBLIGATORIE=1 bash bin/build.sh`.
+   `CIRCOLARI_RISERVATE_OBBLIGATORIE=1 bash bin/build.sh`. Il build stampa l'impronta
+   SHA-256 dello zip. Lo stesso sorgente dà sempre lo stesso zip, byte per byte, su
+   qualunque computer: date dei file, permessi e ordine delle voci sono fissati.
 6. Le quattro prove, più i collaudi sul pacchetto installato e JED Checker (vedi sotto).
 7. Scrivere nel blocco del punto 4 l'impronta SHA-256 dello zip costruito al punto 5
    (`<sha256>`, subito dopo `</downloads>`). Il file degli aggiornamenti non viaggia nello
-   zip, quindi l'impronta non cambia. Poi provare l'aggiornamento su un sito di prova (vedi
-   sotto).
+   zip, quindi l'impronta non cambia. Poi ricostruire aggiungendo
+   `CIRCOLARI_IMPRONTA_OBBLIGATORIA=1`: il build si ferma se lo zip non ha l'impronta appena
+   scritta. Infine provare l'aggiornamento su un sito di prova (vedi sotto).
 8. Pubblicare la Release con quello stesso zip, senza ricostruirlo. Un file pubblicato non
    si sostituisce più: l'impronta non corrisponderebbe e Joomla rifiuterebbe
    l'aggiornamento. Per correggere si pubblica una versione nuova.
 9. Lanciare la CI a mano (pagina Actions, «Run workflow»): così `publiccode.yml` passa il
    validatore anche con la rete, cioè con ogni indirizzo che deve rispondere. È il controllo
-   che fa il catalogo di Developers Italia.
+   che fa il catalogo di Developers Italia. Lanciata a mano, la CI pretende anche che lo zip
+   che costruisce abbia l'impronta scritta nel file degli aggiornamenti: è la prova, fatta
+   su un altro computer, che il pacchetto pubblicato si ricostruisce dal sorgente.
 
 **JED Checker** è lo strumento con cui la vetrina delle estensioni Joomla (JED) guarda un
 pacchetto prima di accettarlo. È un componente: si scarica dalle Release di

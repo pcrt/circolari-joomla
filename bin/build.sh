@@ -22,6 +22,12 @@
 # copiare e' un elenco da cui prima o poi se ne dimentica una. Costruire vuol dire
 # controllare, copiare e comprimere.
 #
+# LO STESSO SORGENTE DA' LO STESSO ZIP
+# Costruendo due volte lo stesso sorgente si ottiene lo stesso file, byte per byte, con la
+# stessa impronta SHA-256 (vedi il punto 5). L'impronta dello zip pubblicato sta nel file
+# degli aggiornamenti: il build la confronta con quella dello zip che ha appena fatto e
+# dice se coincidono.
+#
 # COSA SERVE
 # bash, zip e PHP. Senza PHP sul computer si usa Docker (vedi bin/_php.sh).
 #
@@ -30,6 +36,12 @@
 #                                    (predefinito: ~/.config/circolari-joomla/stringhe-riservate.txt)
 #   CIRCOLARI_RISERVATE_OBBLIGATORIE=1   senza l'elenco riservato il build si ferma.
 #                                    Va impostata quando si costruisce un pacchetto da rilasciare.
+#   CIRCOLARI_IMPRONTA_OBBLIGATORIA=1    il build si ferma se lo zip non ha l'impronta scritta
+#                                    nel file degli aggiornamenti per questa versione. Senza,
+#                                    lo dice e va avanti: dopo un rilascio il sorgente riprende
+#                                    a cambiare, e chi propone una modifica non deve trovare
+#                                    il build rotto. Va impostata per ricostruire una versione
+#                                    pubblicata e il giorno del rilascio, scritta l'impronta.
 #
 set -euo pipefail
 
@@ -171,11 +183,34 @@ fi
 
 # ---------------------------------------------------------------------------
 # 5. ZIP
+#    Lo stesso sorgente deve dare lo stesso zip, byte per byte. Nel file degli aggiornamenti
+#    c'e' l'impronta dello zip pubblicato: Joomla la confronta con quella del file che
+#    scarica e, se non coincidono, rifiuta l'aggiornamento. Uno zip che cambia a ogni
+#    costruzione renderebbe quell'impronta una trappola. Per questo dallo zip resta fuori
+#    cio' che cambia da un computer all'altro o da un giorno all'altro: la data dei file
+#    (diventa il primo giorno del mese scritto nel manifest), i permessi, l'ordine delle
+#    voci e i campi in piu' (-X).
 # ---------------------------------------------------------------------------
+CREAZIONE="$(sed -n 's:.*<creationDate>\(.*\)</creationDate>.*:\1:p' "$MANIFEST" | head -1)"
+
+case "$CREAZIONE" in
+	[0-9][0-9][0-9][0-9]-[0-9][0-9]) ;;
+	*)
+		echo "ERRORE: nel manifest del pacchetto la data di creazione deve avere la forma AAAA-MM (trovato: «$CREAZIONE»)." >&2
+		exit 1
+		;;
+esac
+
+find "$LAVORO" -type d -exec chmod 755 {} +
+find "$LAVORO" -type f -exec chmod 644 {} +
+# AAAAMM011200: il primo del mese a mezzogiorno. Il fuso e' fissato: lo zip scrive l'ora
+# locale, e senza TZ lo stesso sorgente darebbe zip diversi in due fusi diversi.
+TZ=UTC find "$LAVORO" -exec touch -t "${CREAZIONE/-/}011200" {} +
+
 mkdir -p "$USCITA"
 PACCHETTO="$USCITA/pkg_circolari-$VERSIONE.zip"
 rm -f "$PACCHETTO"
-(cd "$LAVORO" && zip -qr -X "$PACCHETTO" .)
+(cd "$LAVORO" && find . -mindepth 1 | LC_ALL=C sort | TZ=UTC zip -q -X "$PACCHETTO" -@)
 
 # La vetrina delle estensioni Joomla (JED) accetta zip fino a 7 MB: meglio saperlo qui che
 # dal modulo di invio. Il limite e' della vetrina, non di Joomla.
@@ -186,4 +221,42 @@ if [ "$DIMENSIONE" -gt "$LIMITE_JED" ]; then
 	exit 1
 fi
 
+if command -v sha256sum > /dev/null 2>&1; then
+	IMPRONTA="$(sha256sum "$PACCHETTO" | cut -d' ' -f1)"
+else
+	IMPRONTA="$(shasum -a 256 "$PACCHETTO" | cut -d' ' -f1)"
+fi
+
+# L'impronta scritta nel file degli aggiornamenti per QUESTA versione, se c'e', e' quella
+# dello zip pubblicato: si confronta con quella dello zip appena fatto. Finche' la versione
+# non e' rilasciata il suo blocco non ha l'impronta, e non c'e' niente da confrontare.
+# Se sono diverse il build lo dice; si ferma solo con CIRCOLARI_IMPRONTA_OBBLIGATORIA=1.
+SCRITTA="$(awk -v versione="$VERSIONE" '
+	/^[[:space:]]*<update>/ { dentro = 1; trovata = ""; impronta = "" }
+	dentro && /<version>/ { riga = $0; gsub(/.*<version>|<\/version>.*/, "", riga); trovata = riga }
+	dentro && /<sha256>/  { riga = $0; gsub(/.*<sha256>|<\/sha256>.*/, "", riga); impronta = riga }
+	/^[[:space:]]*<\/update>/ { if (dentro && trovata == versione) print impronta; dentro = 0 }
+' "$RADICE/updateserver/pkg_circolari.xml" | head -1)"
+
+if [ -n "$SCRITTA" ] && [ "$SCRITTA" != "$IMPRONTA" ] && [ "${CIRCOLARI_IMPRONTA_OBBLIGATORIA:-0}" = "1" ]; then
+	echo "ERRORE: [S] l'impronta scritta in updateserver/pkg_circolari.xml per la versione $VERSIONE non e' quella dello zip." >&2
+	echo "  nel file: $SCRITTA" >&2
+	echo "  lo zip:   $IMPRONTA" >&2
+	echo "  Se la $VERSIONE e' gia' stata pubblicata, il sorgente e' cambiato: serve una versione nuova." >&2
+	echo "  Se non lo e' ancora, va scritta nel file l'impronta dello zip." >&2
+	exit 1
+fi
+
 echo "▸ Fatto: $PACCHETTO ($(du -h "$PACCHETTO" | cut -f1 | tr -d '[:space:]'), $DIMENSIONE byte)"
+echo "  impronta SHA-256: $IMPRONTA"
+
+if [ -z "$SCRITTA" ]; then
+	echo "  nel file degli aggiornamenti la $VERSIONE non ha ancora l'impronta: si scrive al rilascio"
+elif [ "$SCRITTA" = "$IMPRONTA" ]; then
+	echo "  e' quella scritta nel file degli aggiornamenti"
+else
+	echo "  ⚠ NON e' quella scritta nel file degli aggiornamenti per la $VERSIONE ($SCRITTA):"
+	echo "    il sorgente e' cambiato da quando e' stata scritta, oppure lo zip e' stato fatto con un"
+	echo "    altro programma. Questo zip non e' quello pubblicato: la prossima pubblicazione vuole"
+	echo "    un numero di versione nuovo."
+fi

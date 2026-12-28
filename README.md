@@ -116,6 +116,12 @@ Prima di comprimere, il build controlla la sintassi di ogni file PHP, che i mani
 installino tutto ciò che c'è nel pacchetto, che ogni testo esista in italiano e in inglese,
 e che nel repository non siano entrati dati di un sito vero.
 
+Lo stesso sorgente dà lo stesso zip, byte per byte: il build fissa le date dei file, i
+permessi e l'ordine delle voci, e alla fine stampa l'impronta SHA-256 dello zip. L'impronta
+di ogni versione pubblicata è nel file degli aggiornamenti (`updateserver/pkg_circolari.xml`)
+e nelle note della sua Release: chi ricostruisce il pacchetto dall'etichetta di quella
+versione può confrontarle.
+
 ### Provarlo
 
 ```sh
